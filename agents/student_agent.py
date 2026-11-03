@@ -1,18 +1,5 @@
 """Student agent: edit ONLY this file."""
 
-
-
-"""
-
-TEST 
-1. Add teammates collaborators to the private GitHub repository.
-2. Fill in authors.yaml with all three members’ names, McGill IDs, and emails.
-3. Have each teammate clone private repository and create their own .venv.
-4. Confirm everyone can push or use branches/pull requests.
-5. Activate the environment whenever opening a new terminal:
-                        source .venv/bin/activate
-
-"""
 from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
