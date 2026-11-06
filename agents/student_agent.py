@@ -31,7 +31,7 @@ class StudentAgent(Agent):
 
 
 
-    def evaluate(self, board, reserves):
+    def heuristic_evalution(self, board, reserves):
         """estimate how favorable the position is for the maximizing player."""
         return 0
 
@@ -58,7 +58,7 @@ class StudentAgent(Agent):
 
         ##evaluate the position at the depth limit.
         if depth <= 0:
-            position_score = self.evaluate(board, reserves)
+            position_score = self.heuristic_evaluation(board, reserves)
             return position_score, None
 
         #handle a player with no legal moves => player with no legal move loses.
