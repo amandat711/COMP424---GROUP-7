@@ -29,32 +29,213 @@ class StudentAgent(Agent):
         self.max_player = PLAYER_1
         self.min_player = PLAYER_2
 
+
+
+    def heuristic_evalution(self, board, reserves):
+        """estimate how favorable the position is for the maximizing player."""
+        return 0
+
+
+
+    def minimax(self,board, reserves, depth, maximizing_player):
+        """
+        Depth-limited Minimax adapted for Goblet Gobblers.
+        Based on the Minimax implementation from:
+        McIlhargey, J. Isolation Adversarial Search Agent. GitHub. https://github.com/jmcilhargey/isolation-adversarial-search-agent
+       
+        """
+        #Stop immediately when the search deadline is reached.
+        if time.perf_counter() >= self.deadline:
+            raise SearchTimeout
+
+        #establish the max player and min player 
+        if maximizing_player:
+            current_player = self.max_player
+        else:
+            current_player = self.min_player
+
+        possible_moves = get_valid_moves(board,reserves,current_player)
+
+        ##evaluate the position at the depth limit.
+        if depth <= 0:
+            position_score = self.heuristic_evaluation(board, reserves)
+            return position_score, None
+
+        #handle a player with no legal moves => player with no legal move loses.
+        if not possible_moves:
+            if ALLOW_MOVES:
+                #having no move is a loss.
+                if maximizing_player:
+                    return -self.WIN_SCORE, None
+                return self.WIN_SCORE, None
+
+            #if it is the maximizing player’s turn, the other player is the minimizing player.
+            #if it is the minimizing player’s turn, the other player is the maximizing player.
+            other_player = (
+                self.min_player if maximizing_player else self.max_player
+            )
+            #check if that other player has any moves:
+            other_moves = get_valid_moves(
+                board,
+                reserves,
+                other_player
+            )
+
+            #neither player can move:draw.
+            if not other_moves:
+                return 0, None
+
+            #current player passes their turn.
+            #Algo continues with the other player
+            return self.minimax(
+                board,
+                reserves,
+                depth - 1,
+                not maximizing_player
+            )
+
+
+
+        #BEST MOVE - Decision making 
+        #start with no move selected 
+        best_move = None
+        #best_score starts at negative infinity so the first evaluated move will always be better.
+        if maximizing_player:
+            best_score = float("-inf")
+            #loop through every legal move and STOP search if timeout 
+            for move in possible_moves:
+                if time.perf_counter() >= self.deadline:
+                    raise SearchTimeout
+                #create copy of current instance where timeout left off 
+                new_board, new_reserves = copy_state(board, reserves)
+                execute_move(
+                    new_board,
+                    new_reserves,
+                    current_player,
+                    move
+                )
+
+                #check if the move = winner 
+
+                winner = check_winner(new_board, current_player)
+                #check both players 
+                #+WIN_SCORE if MAX wins.
+                #-WIN_SCORE if MIN wins.
+                if winner == self.max_player:
+                    score = self.WIN_SCORE
+                elif winner == self.min_player:
+                    score = -self.WIN_SCORE
+
+
+
+                #if nobody won 
+                else:
+                    score, _ = self.minimax(
+                        new_board,
+                        new_reserves,
+                        depth - 1,
+                        False
+                    )
+                #MAX Keeps move with the highest score 
+                if score > best_score:
+                    best_score = score
+                    best_move = move
+
+        else:
+            #MIN wants minimizing score 
+            best_score = float("inf")
+
+            for move in possible_moves:
+                if time.perf_counter() >= self.deadline:
+                    raise SearchTimeout
+
+                new_board, new_reserves = copy_state(board, reserves)
+                execute_move(
+                    new_board,
+                    new_reserves,
+                    current_player,
+                    move
+                )
+
+                winner = check_winner(new_board, current_player)
+
+                if winner == self.max_player:
+                    score = self.WIN_SCORE
+                elif winner == self.min_player:
+                    score = -self.WIN_SCORE
+                else:
+                    score, _ = self.minimax(
+                        new_board,
+                        new_reserves,
+                        depth - 1,
+                        True
+                    )
+                #MIN retain lowest score 
+                if score < best_score:
+                    best_score = score
+                    best_move = move
+        #return the best score and best move for step()
+        return best_score, best_move
+
+        
+
+
+
+
+    """
+
+    search_Algo(board, reserves, depth){
+    Try each legal move for player
+    Execute the move on copies of the state
+    Search the opponent’s best response using minimax
+    Return the best move AND the highest score
+    }
+
+    """
+
+
+    def search_Algo(self, board, reserves, depth):
+        """Run one complete depth-limited Minimax search."""
+
+        best_score, best_move = self.minimax(
+            board,
+            reserves,
+            depth,
+            maximizing_player=True
+
+        )
+
+        # step() expects the move first and score second.
+        return best_move, best_score
+
+
+
     def step(self, board, reserves, player, opponent):
         """Return the best move from the last completed threshold iteration."""
 
-        # Start timing immediately so move generation is included in step time.
+        #start timing immediately so move generation is included in step time.
         start = time.perf_counter()
 
-        # Check whether there are any legal moves.
+        #check whether there are any legal moves.
         legal_moves = get_valid_moves(board, reserves, player)
         if not legal_moves:
             return None
 
-        # Use the first legal move as a safe fallback.
+        #use the first legal move as a safe fallback.
         best_move = legal_moves[0]
 
-        # Store which player maximizes and which player minimizes the score.
+        #store which player maximizes and which player minimizes the score.
         self.max_player = player
         self.min_player = opponent
 
-        # Set the deadline, leaving a safety margin before the time limit.
+        #set the deadline => leaving a safety margin before the time limit.
         search_time = STEP_TIME_LIMIT - self.SAFETY_MARGIN
         self.deadline = start + search_time
 
         # IDS starts with a Minimax search depth of one.
         depth = 1
 
-        # Repeat Minimax at increasing depths until time runs out.
+        #repeat Minimax at increasing depths until time runs out.
         while (time.perf_counter() - start) < search_time:
             try:
                 new_bestMove, new_bestScore = self.search_Algo(
@@ -63,15 +244,15 @@ class StudentAgent(Agent):
             except SearchTimeout:
                 break
 
-            # Save only a fully completed search iteration.
+            #save only a fully completed search iteration.
             if new_bestMove is not None:
                 best_move = new_bestMove
 
-            # No deeper search is needed after finding a forced win.
+            #no deeper search is needed after finding a forced win.
             if new_bestScore >= self.WIN_SCORE:
                 break
 
             depth += 1
 
-        # Return the best move from the last completed iteration.
+        #return the best move from last completed iteration.
         return best_move
