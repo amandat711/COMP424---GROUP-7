@@ -20,8 +20,8 @@ class StudentAgent(Agent):
         within INIT_TIME_LIMIT seconds."""
 
         self.WIN_SCORE = 1_000_000
-        # instead of maxing out the timer at 2 seconds => do 1.70 seconds of searchtime instead 
-        self.SAFETY_MARGIN = 0.30
+        # instead of maxing out the timer at 2 seconds => do 1.50 seconds of searchtime instead 
+        self.SAFETY_MARGIN = 0.50
         super().__init__()
         #current initiated fields 
         self.name = "StudentAgent"
@@ -99,8 +99,7 @@ class StudentAgent(Agent):
         return distance
 
     def distance_to_win(self, board, reserves):
-        """Estimate progress toward a winning line.
-            Take into consideration previous and future moves g(n) + h(n)."""
+        """Estimate progress toward a winning line using h(n)."""
         # estimate my distance from the win - h(n)
         # check for each line (skip lines that have the obstacle) how many moves I am from winning
         # for each position of each line count how many positions do I occupy
@@ -126,8 +125,7 @@ class StudentAgent(Agent):
             opp_est_dist = self.estimate_distance(line, self.min_player, reserves, owners, sizes)
             # update the distance ( min )
             my_dist = min(my_dist, my_est_dist)
-            opp_dist = min(opp_dist, opp_est_dist
-)
+            opp_dist = min(opp_dist, opp_est_dist)
 
         def h_n(distance):
             # h(n): a smaller distance receives a larger heuristic score.
@@ -191,11 +189,6 @@ class StudentAgent(Agent):
 
         possible_moves = get_valid_moves(board,reserves,current_player)
 
-        ##evaluate the position at the depth limit.
-        if depth <= 0:
-            position_score = self.heuristic_evaluation(board, reserves, current_player)
-            return position_score, None
-
         #handle a player with no legal moves => player with no legal move loses.
         if not possible_moves:
             if ALLOW_MOVES:
@@ -228,6 +221,11 @@ class StudentAgent(Agent):
                 depth - 1,
                 not maximizing_player
             )
+
+        ##evaluate the position at the depth limit.
+        if depth <= 0:
+            position_score = self.heuristic_evaluation(board, reserves, current_player)
+            return position_score, None
 
 
 
