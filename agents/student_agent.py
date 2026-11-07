@@ -28,6 +28,10 @@ class StudentAgent(Agent):
         self.deadline = 0.0
         self.max_player = PLAYER_1
         self.min_player = PLAYER_2
+        #best move from previous IDS depth
+        self.pv_move = None
+        #current IDS depth => root node check
+        self.root_depth = 0
 
 
     #HEURISTIC 1
@@ -168,6 +172,86 @@ class StudentAgent(Agent):
 
         return distance_score + opponent_score
 
+    def has_immediate_win(self, board, reserves, player):
+        """Check for an immediate winning move"""
+        #try every legal move for the player
+        for move in get_valid_moves(board, reserves, player):
+            #timeout check during move ordering
+            if time.perf_counter() >= self.deadline:
+                raise SearchTimeout
+
+            #execute move on a copied state
+            next_board, next_reserves = copy_state(board, reserves)
+            execute_move(next_board, next_reserves, player, move)
+
+            #winning move found
+            if check_winner(next_board, player) == player:
+                return True
+
+        #no immediate win
+        return False
+
+    def order_moves(self, board, reserves, moves, current_player, depth):
+        """Tactical + PV move ordering"""
+        #opponent for the current node
+        opponent = (
+            self.min_player if current_player == self.max_player
+            else self.max_player
+        )
+
+        #immediate opponent threat before current move
+        opponent_threatens_win = self.has_immediate_win(
+            board, reserves, opponent
+        )
+
+        #PV move only at the root
+        pv_move = self.pv_move if depth == self.root_depth else None
+        ordered = []
+
+        #assign priority to every move
+        for original_index, move in enumerate(moves):
+            #timeout check during ordering
+            if time.perf_counter() >= self.deadline:
+                raise SearchTimeout
+
+            #copied result state => reused by minimax
+            next_board, next_reserves = copy_state(board, reserves)
+            execute_move(next_board, next_reserves, current_player, move)
+            winner = check_winner(next_board, current_player)
+
+            #priority 0 => immediate win
+            if winner == current_player:
+                priority = 0
+
+            #priority 1 => block every immediate opponent win
+            elif (opponent_threatens_win and winner != opponent
+                  and not self.has_immediate_win(
+                      next_board, next_reserves, opponent
+                  )):
+                priority = 1
+
+            #priority 2 => previous IDS best move
+            elif move == pv_move:
+                priority = 2
+
+            #priority 3 => original move order
+            else:
+                priority = 3
+
+            #state saved with move => no second execution
+            ordered.append((
+                priority,
+                original_index,
+                move,
+                next_board,
+                next_reserves,
+                winner,
+            ))
+
+        #priority first => original order for ties
+        ordered.sort(key=lambda item: item[:2])
+        return [item[2:] for item in ordered]
+
 
 
     def minimax(self, board, reserves, depth, maximizing_player, alpha, beta):
@@ -229,6 +313,9 @@ class StudentAgent(Agent):
             position_score = self.heuristic_evaluation(board, reserves, current_player)
             return position_score, None
 
+        ordered_moves = self.order_moves(
+            board, reserves, possible_moves, current_player, depth
+        )
 
 
         #BEST MOVE - Decision making 
@@ -238,21 +325,9 @@ class StudentAgent(Agent):
         if maximizing_player:
             best_score = float("-inf")
             #loop through every legal move and STOP search if timeout 
-            for move in possible_moves:
+            for (move, new_board, new_reserves, winner) in ordered_moves:
                 if time.perf_counter() >= self.deadline:
                     raise SearchTimeout
-                #create copy of current instance where timeout left off 
-                new_board, new_reserves = copy_state(board, reserves)
-                execute_move(
-                    new_board,
-                    new_reserves,
-                    current_player,
-                    move
-                )
-
-                #check if the move = winner 
-
-                winner = check_winner(new_board, current_player)
                 #check both players 
                 #+WIN_SCORE if MAX wins.
                 #-WIN_SCORE if MIN wins.
@@ -278,9 +353,9 @@ class StudentAgent(Agent):
                     best_score = score
                     best_move = move
 
-                # MAX can now guarantee at least best_score. If MIN already
-                # has an equally good or better alternative, stop searching.
+                #update MAX lower bound
                 alpha = max(alpha, best_score)
+                #alpha-beta cutoff
                 if alpha >= beta:
                     break
 
@@ -288,19 +363,9 @@ class StudentAgent(Agent):
             #MIN wants minimizing score 
             best_score = float("inf")
 
-            for move in possible_moves:
+            for (move, new_board, new_reserves, winner) in ordered_moves:
                 if time.perf_counter() >= self.deadline:
                     raise SearchTimeout
-
-                new_board, new_reserves = copy_state(board, reserves)
-                execute_move(
-                    new_board,
-                    new_reserves,
-                    current_player,
-                    move
-                )
-
-                winner = check_winner(new_board, current_player)
 
                 if winner == self.max_player:
                     score = self.WIN_SCORE
@@ -320,9 +385,9 @@ class StudentAgent(Agent):
                     best_score = score
                     best_move = move
 
-                # MIN can now hold the score to at most best_score. If MAX
-                # already has an equally good or better alternative, prune.
+                #update MIN upper bound
                 beta = min(beta, best_score)
+                #alpha-beta cutoff
                 if alpha >= beta:
                     break
         #return the best score and best move for step()
@@ -348,6 +413,8 @@ class StudentAgent(Agent):
     def search_Algo(self, board, reserves, depth):
         """Run one complete depth-limited Minimax search."""
 
+        #root depth => PV comparison
+        self.root_depth = depth
         best_score, best_move = self.minimax(
             board,
             reserves,
@@ -380,6 +447,8 @@ class StudentAgent(Agent):
         #store which player maximizes and which player minimizes the score.
         self.max_player = player
         self.min_player = opponent
+        #no PV move before first IDS search
+        self.pv_move = None
 
         #set the deadline => leaving a safety margin before the time limit.
         search_time = STEP_TIME_LIMIT - self.SAFETY_MARGIN
@@ -400,6 +469,8 @@ class StudentAgent(Agent):
             #save only a fully completed search iteration.
             if new_bestMove is not None:
                 best_move = new_bestMove
+                #PV move for next IDS depth
+                self.pv_move = new_bestMove
 
             #no deeper search is needed after finding a forced win.
             if new_bestScore >= self.WIN_SCORE:
