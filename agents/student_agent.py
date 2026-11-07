@@ -170,9 +170,9 @@ class StudentAgent(Agent):
 
 
 
-    def minimax(self,board, reserves, depth, maximizing_player):
+    def minimax(self, board, reserves, depth, maximizing_player, alpha, beta):
         """
-        Depth-limited Minimax adapted for Goblet Gobblers.
+        Depth-limited Minimax with Alpha-Beta Pruning.
         Based on the Minimax implementation from:
         McIlhargey, J. Isolation Adversarial Search Agent. GitHub. https://github.com/jmcilhargey/isolation-adversarial-search-agent
        
@@ -219,7 +219,9 @@ class StudentAgent(Agent):
                 board,
                 reserves,
                 depth - 1,
-                not maximizing_player
+                not maximizing_player,
+                alpha,
+                beta
             )
 
         ##evaluate the position at the depth limit.
@@ -267,12 +269,20 @@ class StudentAgent(Agent):
                         new_board,
                         new_reserves,
                         depth - 1,
-                        False
+                        False,
+                        alpha,
+                        beta
                     )
                 #MAX Keeps move with the highest score 
                 if score > best_score:
                     best_score = score
                     best_move = move
+
+                # MAX can now guarantee at least best_score. If MIN already
+                # has an equally good or better alternative, stop searching.
+                alpha = max(alpha, best_score)
+                if alpha >= beta:
+                    break
 
         else:
             #MIN wants minimizing score 
@@ -301,12 +311,20 @@ class StudentAgent(Agent):
                         new_board,
                         new_reserves,
                         depth - 1,
-                        True
+                        True,
+                        alpha,
+                        beta
                     )
                 #MIN retain lowest score 
                 if score < best_score:
                     best_score = score
                     best_move = move
+
+                # MIN can now hold the score to at most best_score. If MAX
+                # already has an equally good or better alternative, prune.
+                beta = min(beta, best_score)
+                if alpha >= beta:
+                    break
         #return the best score and best move for step()
         return best_score, best_move
 
@@ -334,7 +352,9 @@ class StudentAgent(Agent):
             board,
             reserves,
             depth,
-            maximizing_player=True
+            maximizing_player=True,
+            alpha=float("-inf"),
+            beta=float("inf")
 
         )
 
