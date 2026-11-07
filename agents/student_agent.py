@@ -3,7 +3,7 @@
 from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
-                     check_endgame, random_move, copy_state, top_view)
+                     check_endgame, random_move, copy_state, top_view, LINES)
 from constants import *
 import numpy as np
 import time
@@ -20,8 +20,8 @@ class StudentAgent(Agent):
         within INIT_TIME_LIMIT seconds."""
 
         self.WIN_SCORE = 1_000_000
-        # instead of maxing out the timer at 2 seconds => do 1.70 seconds of searchtime instead 
-        self.SAFETY_MARGIN = 0.30
+        # instead of maxing out the timer at 2 seconds => do 1.50 seconds of searchtime instead 
+        self.SAFETY_MARGIN = 0.50
         super().__init__()
         #current initiated fields 
         self.name = "StudentAgent"
@@ -30,10 +30,143 @@ class StudentAgent(Agent):
         self.min_player = PLAYER_2
 
 
+    #HEURISTIC 1
 
-    def heuristic_evalution(self, board, reserves):
-        """estimate how favorable the position is for the maximizing player."""
+    def estimate_distance(self, line, player, reserves, owners, sizes):
+
+        distance = 0
+        infinity = float("inf")
+
+        # available_pieces = copy of player's reserves
+        available_pieces = [
+            int(reserves[player, size])
+            for size in range(NUM_SIZES)
+        ]
+
+        # For every position in the line:
+        # Get the visible owner and size.
+        for row, col in line:
+            owner = owners[row, col]
+            top_size = sizes[row, col]
+
+            if owner == OBSTACLE:
+                return infinity
+            # If the player already owns the position, no move is needed.
+            if owner == player:
+                continue
+
+
+
+            # If the position is empty, find an available reserve piece.
+            if owner == EMPTY:
+                piece_to_use = None
+
+                # Find the smallest available reserve piece.
+                for size in range(NUM_SIZES):
+                    if available_pieces[size] > 0:
+                        piece_to_use = size
+                        break
+
+                if piece_to_use is None:
+                    return infinity
+
+                # Use the smallest available piece.
+                # Remove it from available_pieces.
+
+
+                available_pieces[piece_to_use] -= 1
+                # Filling the position requires one move.
+                distance += 1
+
+            # Otherwise, the position belongs to the opponent.
+            else:
+                piece_to_use = None
+                # Find the smallest available reserve piece
+                # that is larger than the opponent's piece.
+                for size in range(top_size + 1, NUM_SIZES):
+                    if available_pieces[size] > 0:
+                        piece_to_use = size
+                        break
+                # If no larger piece is available, return infinity.
+                if piece_to_use is None:
+                    return infinity
+                # Remove that piece from available_pieces.
+                available_pieces[piece_to_use] -= 1
+                # One move is needed.
+                distance += 1
+
+        # Complete the line in this number of moves.
+        return distance
+
+    def distance_to_win(self, board, reserves):
+        """Estimate progress toward a winning line using h(n)."""
+        # estimate my distance from the win - h(n)
+        # check for each line (skip lines that have the obstacle) how many moves I am from winning
+        # for each position of each line count how many positions do I occupy
+        # if the position is occupied by the opponent => check if small or medium then consider a position else if large the line is not good
+        # all the distances for all usable lines in array  => min (array_distances) = best h(n)
+        # distance = 0 => WIN_SCORE (BEST)
+
+        # do the same for the opponent
+        # Subtract to see if the heuristic favors me or my opponent.
+        owners, sizes = top_view(board)
+        infinity = float("inf")
+        # at this point we have not examined anything and the distance for both is the largest (worst case)
+        my_dist = infinity
+        opp_dist = infinity
+
+        for line in LINES[WIN_LENGTH]:
+            # Lines containing the obstacle cannot be winning lines.
+            if any(owners[row, col] == OBSTACLE for row, col in line):
+                continue
+            #my estimated distance from the win
+            my_est_dist = self.estimate_distance(line, self.max_player, reserves, owners, sizes)
+            # opponent's estimate distance from the win 
+            opp_est_dist = self.estimate_distance(line, self.min_player, reserves, owners, sizes)
+            # update the distance ( min )
+            my_dist = min(my_dist, my_est_dist)
+            opp_dist = min(opp_dist, opp_est_dist)
+
+        def h_n(distance):
+            # h(n): a smaller distance receives a larger heuristic score.
+            if distance == 0:
+                return self.WIN_SCORE
+            if distance == infinity:
+                return 0
+            return 10 ** (WIN_LENGTH - distance)
+
+        my_score = h_n(my_dist)
+        opp_score = h_n(opp_dist)
+
+        return my_score - opp_score
+
+
+    def opponent_immediate_win(self, board, reserves, player_to_move):
+        """evaluate immediate winning threats from the opponent.
+            prolong the game last minute """
+        # if it is my opponents turn and they are 1 move from winning then heuristics returns -1000 (worse outcome)
+        # if I can block my oponent then heuristic returns 0. (my best move for my best outcome)
+        # Implement heuristic 2
         return 0
+
+
+    def uncovering_risk(self, board, reserves):
+        """Evaluate the danger of revealing opponent pieces.
+        GIVENT HEURISTIC 2 should I consider this ? - its different but pretty similar """
+                # Implement heuristic 3
+        return 0
+
+
+    def heuristic_evaluation(self, board, reserves, player_to_move):
+        """Combine the three heuristic scores."""
+        #get call all heuristics functions and sum them up
+        distance_score = self.distance_to_win(board, reserves)
+
+        opponent_score = self.opponent_immediate_win(
+            board, reserves, player_to_move
+        )
+
+        return distance_score + opponent_score
 
 
 
@@ -55,11 +188,6 @@ class StudentAgent(Agent):
             current_player = self.min_player
 
         possible_moves = get_valid_moves(board,reserves,current_player)
-
-        ##evaluate the position at the depth limit.
-        if depth <= 0:
-            position_score = self.heuristic_evaluation(board, reserves)
-            return position_score, None
 
         #handle a player with no legal moves => player with no legal move loses.
         if not possible_moves:
@@ -93,6 +221,11 @@ class StudentAgent(Agent):
                 depth - 1,
                 not maximizing_player
             )
+
+        ##evaluate the position at the depth limit.
+        if depth <= 0:
+            position_score = self.heuristic_evaluation(board, reserves, current_player)
+            return position_score, None
 
 
 
