@@ -172,85 +172,17 @@ class StudentAgent(Agent):
 
         return distance_score + opponent_score
 
-    def has_immediate_win(self, board, reserves, player):
-        """Check for an immediate winning move"""
-        #try every legal move for the player
-        for move in get_valid_moves(board, reserves, player):
-            #timeout check during move ordering
-            if time.perf_counter() >= self.deadline:
-                raise SearchTimeout
+    def order_moves(self, moves, depth):
+        """previous best root move first"""
+        #root move from previous ids depth
+        if depth == self.root_depth and self.moveOrder in moves:
+            return [self.moveOrder] + [
+                move for move in moves
+                if move != self.moveOrder
+            ]
 
-            #execute move on a copied state
-            next_board, next_reserves = copy_state(board, reserves)
-            execute_move(next_board, next_reserves, player, move)
-
-            #winning move found
-            if check_winner(next_board, player) == player:
-                return True
-
-        #no immediate win
-        return False
-
-    def order_moves(self, board, reserves, moves, current_player, depth):
-        """Tactical + move ordering"""
-        #opponent for the current node
-        opponent = (
-            self.min_player if current_player == self.max_player
-            else self.max_player
-        )
-
-        #immediate opponent threat before current move
-        opponent_threatens_win = self.has_immediate_win(
-            board, reserves, opponent
-        )
-
-        #stores the best move found during the previous completed search depth
-        moveOrder = self.moveOrder if depth == self.root_depth else None
-        ordered = []
-
-        #assign priority to every move
-        for original_index, move in enumerate(moves):
-            #timeout check during ordering
-            if time.perf_counter() >= self.deadline:
-                raise SearchTimeout
-
-            #copied result state => reused by minimax
-            next_board, next_reserves = copy_state(board, reserves)
-            execute_move(next_board, next_reserves, current_player, move)
-            winner = check_winner(next_board, current_player)
-
-            #priority 0 => immediate win
-            if winner == current_player:
-                priority = 0
-
-            #priority 1 => block every immediate opponent win
-            elif (opponent_threatens_win and winner != opponent
-                  and not self.has_immediate_win(
-                      next_board, next_reserves, opponent
-                  )):
-                priority = 1
-
-            #priority 2 => previous IDS best move
-            elif move == moveOrder:
-                priority = 2
-
-            #priority 3 => original move order
-            else:
-                priority = 3
-
-            #state saved with move => no second execution
-            ordered.append((
-                priority,
-                original_index,
-                move,
-                next_board,
-                next_reserves,
-                winner,
-            ))
-
-        #priority first => original order for ties
-        ordered.sort(key=lambda item: item[:2])
-        return [item[2:] for item in ordered]
+        #original order below root
+        return moves
 
 
 
@@ -313,9 +245,7 @@ class StudentAgent(Agent):
             position_score = self.heuristic_evaluation(board, reserves, current_player)
             return position_score, None
 
-        ordered_moves = self.order_moves(
-            board, reserves, possible_moves, current_player, depth
-        )
+        ordered_moves = self.order_moves(possible_moves, depth)
 
 
         #BEST MOVE - Decision making 
@@ -324,16 +254,29 @@ class StudentAgent(Agent):
         #best_score starts at negative infinity so the first evaluated move will always be better.
         if maximizing_player:
             best_score = float("-inf")
-            #loop through every legal move and STOP search if timeout 
-            for (move, new_board, new_reserves, winner) in ordered_moves:
+            #one child at a time
+            for move in ordered_moves:
                 if time.perf_counter() >= self.deadline:
                     raise SearchTimeout
+
+                #child state only when needed
+                new_board, new_reserves = copy_state(board, reserves)
+                execute_move(
+                    new_board,
+                    new_reserves,
+                    current_player,
+                    move
+                )
+                winner = check_winner(new_board, current_player)
+
+                #best possible max result
+                if winner == self.max_player:
+                    return self.WIN_SCORE, move
+
                 #check both players 
                 #+WIN_SCORE if MAX wins.
                 #-WIN_SCORE if MIN wins.
-                if winner == self.max_player:
-                    score = self.WIN_SCORE
-                elif winner == self.min_player:
+                if winner == self.min_player:
                     score = -self.WIN_SCORE
 
 
@@ -363,14 +306,27 @@ class StudentAgent(Agent):
             #MIN wants minimizing score 
             best_score = float("inf")
 
-            for (move, new_board, new_reserves, winner) in ordered_moves:
+            #one child at a time
+            for move in ordered_moves:
                 if time.perf_counter() >= self.deadline:
                     raise SearchTimeout
 
+                #child state only when needed
+                new_board, new_reserves = copy_state(board, reserves)
+                execute_move(
+                    new_board,
+                    new_reserves,
+                    current_player,
+                    move
+                )
+                winner = check_winner(new_board, current_player)
+
+                #best possible min result
+                if winner == self.min_player:
+                    return -self.WIN_SCORE, move
+
                 if winner == self.max_player:
                     score = self.WIN_SCORE
-                elif winner == self.min_player:
-                    score = -self.WIN_SCORE
                 else:
                     score, _ = self.minimax(
                         new_board,
