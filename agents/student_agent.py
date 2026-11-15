@@ -29,7 +29,7 @@ class StudentAgent(Agent):
         self.max_player = PLAYER_1
         self.min_player = PLAYER_2
         #best move from previous IDS depth
-        self.pv_move = None
+        self.moveOrder = None
         #current IDS depth => root node check
         self.root_depth = 0
 
@@ -192,7 +192,7 @@ class StudentAgent(Agent):
         return False
 
     def order_moves(self, board, reserves, moves, current_player, depth):
-        """Tactical + PV move ordering"""
+        """Tactical + move ordering"""
         #opponent for the current node
         opponent = (
             self.min_player if current_player == self.max_player
@@ -204,8 +204,8 @@ class StudentAgent(Agent):
             board, reserves, opponent
         )
 
-        #PV move only at the root
-        pv_move = self.pv_move if depth == self.root_depth else None
+        #stores the best move found during the previous completed search depth
+        moveOrder = self.moveOrder if depth == self.root_depth else None
         ordered = []
 
         #assign priority to every move
@@ -231,7 +231,7 @@ class StudentAgent(Agent):
                 priority = 1
 
             #priority 2 => previous IDS best move
-            elif move == pv_move:
+            elif move == moveOrder:
                 priority = 2
 
             #priority 3 => original move order
@@ -448,7 +448,7 @@ class StudentAgent(Agent):
         self.max_player = player
         self.min_player = opponent
         #no PV move before first IDS search
-        self.pv_move = None
+        self.moveOrder = None
 
         #set the deadline => leaving a safety margin before the time limit.
         search_time = STEP_TIME_LIMIT - self.SAFETY_MARGIN
@@ -470,7 +470,7 @@ class StudentAgent(Agent):
             if new_bestMove is not None:
                 best_move = new_bestMove
                 #PV move for next IDS depth
-                self.pv_move = new_bestMove
+                self.moveOrder = new_bestMove
 
             #no deeper search is needed after finding a forced win.
             if new_bestScore >= self.WIN_SCORE:
