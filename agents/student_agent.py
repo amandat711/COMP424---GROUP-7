@@ -41,31 +41,31 @@ class StudentAgent(Agent):
         distance = 0
         infinity = float("inf")
 
-        # available_pieces = copy of player's reserves
+        # reserve piece counts
         available_pieces = [
             int(reserves[player, size])
             for size in range(NUM_SIZES)
         ]
 
-        # For every position in the line:
-        # Get the visible owner and size.
+        # each cell in the line
+        # visible owner and size
         for row, col in line:
             owner = owners[row, col]
             top_size = sizes[row, col]
 
             if owner == OBSTACLE:
                 return infinity
-            # If the player already owns the position, no move is needed.
+            # cell already owned
             if owner == player:
                 continue
 
 
 
-            # If the position is empty, find an available reserve piece.
+            # empty cell
             if owner == EMPTY:
                 piece_to_use = None
 
-                # Find the smallest available reserve piece.
+                # smallest reserve piece
                 for size in range(NUM_SIZES):
                     if available_pieces[size] > 0:
                         piece_to_use = size
@@ -74,32 +74,30 @@ class StudentAgent(Agent):
                 if piece_to_use is None:
                     return infinity
 
-                # Use the smallest available piece.
-                # Remove it from available_pieces.
+                # use the piece
 
 
                 available_pieces[piece_to_use] -= 1
-                # Filling the position requires one move.
+                # one move needed
                 distance += 1
 
-            # Otherwise, the position belongs to the opponent.
+            # opponent cell
             else:
                 piece_to_use = None
-                # Find the smallest available reserve piece
-                # that is larger than the opponent's piece.
+                # smallest larger reserve piece
                 for size in range(top_size + 1, NUM_SIZES):
                     if available_pieces[size] > 0:
                         piece_to_use = size
                         break
-                # If no larger piece is available, return infinity.
+                # no piece can cover the opponent
                 if piece_to_use is None:
                     return infinity
-                # Remove that piece from available_pieces.
+                # use the piece
                 available_pieces[piece_to_use] -= 1
-                # One move is needed.
+                # one move needed
                 distance += 1
 
-        # Complete the line in this number of moves.
+        # moves needed to complete the line
         return distance
 
     def distance_to_win(self, board, reserves):
