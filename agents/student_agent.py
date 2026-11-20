@@ -143,22 +143,6 @@ class StudentAgent(Agent):
         return my_score - opp_score
 
 
-    def opponent_immediate_win(self, board, reserves, player_to_move):
-        """evaluate immediate winning threats from the opponent.
-            prolong the game last minute """
-        # if it is my opponents turn and they are 1 move from winning then heuristics returns -1000 (worse outcome)
-        # if I can block my oponent then heuristic returns 0. (my best move for my best outcome)
-        # Implement heuristic 2
-        return 0
-
-
-    def uncovering_risk(self, board, reserves):
-        """Evaluate the danger of revealing opponent pieces.
-        GIVENT HEURISTIC 2 should I consider this ? - its different but pretty similar """
-                # Implement heuristic 3
-        return 0
-
-
     def heuristic_evaluation(self, board, reserves, player_to_move):
         """Combine the three heuristic scores."""
         #get call all heuristics functions and sum them up
