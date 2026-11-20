@@ -28,14 +28,12 @@ class StudentAgent(Agent):
         self.deadline = 0.0
         self.max_player = PLAYER_1
         self.min_player = PLAYER_2
-        #best move from previous IDS depth
-        self.moveOrder = None
-        #current IDS depth => root node check
-        self.root_depth = 0
+        # best path from previous ids depth
+        self.old_path = []
 
 
     #HEURISTIC 1
-
+    #Helper function to estimate / assign h(n) to all the possible ways that I can win vs my opponent ( + difference )
     def estimate_distance(self, line, player, reserves, owners, sizes):
 
         distance = 0
@@ -58,8 +56,6 @@ class StudentAgent(Agent):
             # cell already owned
             if owner == player:
                 continue
-
-
 
             # empty cell
             if owner == EMPTY:
@@ -148,34 +144,46 @@ class StudentAgent(Agent):
         #get call all heuristics functions and sum them up
         distance_score = self.distance_to_win(board, reserves)
 
-        opponent_score = self.opponent_immediate_win(
-            board, reserves, player_to_move
-        )
+        #ADD HEURISTIC SCORE TOGETHER 
+        #opponent_score = self.opponent_immediate_win(
+        #    board, reserves, player_to_move
+        #)
+        #return distance_score + opponent_score
+        return distance_score 
 
-        return distance_score + opponent_score
-
-    def order_moves(self, moves, depth):
-        """previous best root move first"""
-        #root move from previous ids depth
-        if depth == self.root_depth and self.moveOrder in moves:
-            return [self.moveOrder] + [
+    def order_moves(self, moves, first_move):
+        """previous best-path move first"""
+        # previous best-path move first
+        if first_move in moves:
+            return [first_move] + [
                 move for move in moves
-                if move != self.moveOrder
+                if move != first_move
             ]
 
-        #original order below root
+        # original move order
         return moves
 
 
 
-    def minimax(self, board, reserves, depth, maximizing_player, alpha, beta):
+    def minimax(
+        self,
+        board,
+        reserves,
+        depth,
+        maximizing_player,
+        alpha,
+        beta,
+        old_path,
+        level,
+        on_path
+    ):
         """
         Depth-limited Minimax with Alpha-Beta Pruning.
         Based on the Minimax implementation from:
         McIlhargey, J. Isolation Adversarial Search Agent. GitHub. https://github.com/jmcilhargey/isolation-adversarial-search-agent
        
         """
-        #Stop immediately when the search deadline is reached.
+        #Stop immediately when the SHARED (from step ()) search deadline is reached.
         if time.perf_counter() >= self.deadline:
             raise SearchTimeout
 
@@ -187,52 +195,32 @@ class StudentAgent(Agent):
 
         possible_moves = get_valid_moves(board,reserves,current_player)
 
-        #handle a player with no legal moves => player with no legal move loses.
+        # a player with no legal moves loses immediately.
         if not possible_moves:
-            if ALLOW_MOVES:
-                #having no move is a loss.
-                if maximizing_player:
-                    return -self.WIN_SCORE, None
-                return self.WIN_SCORE, None
-
-            #if it is the maximizing player’s turn, the other player is the minimizing player.
-            #if it is the minimizing player’s turn, the other player is the maximizing player.
-            other_player = (
-                self.min_player if maximizing_player else self.max_player
+            return (
+                -self.WIN_SCORE if maximizing_player else self.WIN_SCORE,
+                None,
+                []
             )
-            #check if that other player has any moves:
-            other_moves = get_valid_moves(
-                board,
-                reserves,
-                other_player
-            )
-
-            #neither player can move:draw.
-            if not other_moves:
-                return 0, None
-
-            #current player passes their turn.
-            #Algo continues with the other player
-            return self.minimax(
-                board,
-                reserves,
-                depth - 1,
-                not maximizing_player,
-                alpha,
-                beta
-            )
-
+        #When its time to evaluate the leaves.
         ##evaluate the position at the depth limit.
         if depth <= 0:
+            # many leaves ==> must compare based on heuristics 
             position_score = self.heuristic_evaluation(board, reserves, current_player)
-            return position_score, None
+            return position_score, None, []
 
-        ordered_moves = self.order_moves(possible_moves, depth)
+        # matching move from previous best path
+        first_move = None
+        if on_path and level < len(old_path):
+            first_move = old_path[level]
+
+        ordered_moves = self.order_moves(possible_moves, first_move)
 
 
         #BEST MOVE - Decision making 
         #start with no move selected 
         best_move = None
+        best_path = []
         #best_score starts at negative infinity so the first evaluated move will always be better.
         if maximizing_player:
             best_score = float("-inf")
@@ -251,32 +239,40 @@ class StudentAgent(Agent):
                 )
                 winner = check_winner(new_board, current_player)
 
+                # old path valid only along matching moves
+                child_on_path = on_path and move == first_move
+
                 #best possible max result
                 if winner == self.max_player:
-                    return self.WIN_SCORE, move
+                    return self.WIN_SCORE, move, [move]
 
                 #check both players 
                 #+WIN_SCORE if MAX wins.
                 #-WIN_SCORE if MIN wins.
                 if winner == self.min_player:
                     score = -self.WIN_SCORE
+                    child_path = []
 
 
 
                 #if nobody won 
                 else:
-                    score, _ = self.minimax(
+                    score, _, child_path = self.minimax(
                         new_board,
                         new_reserves,
                         depth - 1,
                         False,
                         alpha,
-                        beta
+                        beta,
+                        old_path,
+                        level + 1,
+                        child_on_path
                     )
                 #MAX Keeps move with the highest score 
                 if score > best_score:
                     best_score = score
                     best_move = move
+                    best_path = [move] + child_path
 
                 #update MAX lower bound
                 alpha = max(alpha, best_score)
@@ -303,33 +299,41 @@ class StudentAgent(Agent):
                 )
                 winner = check_winner(new_board, current_player)
 
+                # old path valid only along matching moves
+                child_on_path = on_path and move == first_move
+
                 #best possible min result
                 if winner == self.min_player:
-                    return -self.WIN_SCORE, move
+                    return -self.WIN_SCORE, move, [move]
 
                 if winner == self.max_player:
                     score = self.WIN_SCORE
+                    child_path = []
                 else:
-                    score, _ = self.minimax(
+                    score, _, child_path = self.minimax(
                         new_board,
                         new_reserves,
                         depth - 1,
                         True,
                         alpha,
-                        beta
+                        beta,
+                        old_path,
+                        level + 1,
+                        child_on_path
                     )
                 #MIN retain lowest score 
                 if score < best_score:
                     best_score = score
                     best_move = move
+                    best_path = [move] + child_path
 
                 #update MIN upper bound
                 beta = min(beta, best_score)
                 #alpha-beta cutoff
                 if alpha >= beta:
                     break
-        #return the best score and best move for step()
-        return best_score, best_move
+        # best score move and path
+        return best_score, best_move, best_path
 
         
 
@@ -351,20 +355,21 @@ class StudentAgent(Agent):
     def search_Algo(self, board, reserves, depth):
         """Run one complete depth-limited Minimax search."""
 
-        #root depth => PV comparison
-        self.root_depth = depth
-        best_score, best_move = self.minimax(
+        best_score, best_move, best_path = self.minimax(
             board,
             reserves,
             depth,
             maximizing_player=True,
             alpha=float("-inf"),
-            beta=float("inf")
+            beta=float("inf"),
+            old_path=self.old_path,
+            level=0,
+            on_path=True
 
         )
 
-        # step() expects the move first and score second.
-        return best_move, best_score
+        # move score and best path
+        return best_move, best_score, best_path
 
 
 
@@ -385,8 +390,8 @@ class StudentAgent(Agent):
         #store which player maximizes and which player minimizes the score.
         self.max_player = player
         self.min_player = opponent
-        #no PV move before first IDS search
-        self.moveOrder = None
+        # no previous path before first ids search
+        self.old_path = []
 
         #set the deadline => leaving a safety margin before the time limit.
         search_time = STEP_TIME_LIMIT - self.SAFETY_MARGIN
@@ -398,7 +403,7 @@ class StudentAgent(Agent):
         #repeat Minimax at increasing depths until time runs out.
         while (time.perf_counter() - start) < search_time:
             try:
-                new_bestMove, new_bestScore = self.search_Algo(
+                new_bestMove, new_bestScore, new_bestPath = self.search_Algo(
                     board, reserves, depth
                 )
             except SearchTimeout:
@@ -407,8 +412,8 @@ class StudentAgent(Agent):
             #save only a fully completed search iteration.
             if new_bestMove is not None:
                 best_move = new_bestMove
-                #PV move for next IDS depth
-                self.moveOrder = new_bestMove
+                # best path for next ids depth
+                self.old_path = new_bestPath
 
             #no deeper search is needed after finding a forced win.
             if new_bestScore >= self.WIN_SCORE:
