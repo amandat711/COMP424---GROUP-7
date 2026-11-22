@@ -1,3 +1,7 @@
+- name: "Imane Belaid"
+  mcgill_id: "261161296"
+  email: "imane.belaid@mail.mcgill.ca"
+
 - name: "Your full name as it appears on your transcript"
   mcgill_id: "Your McGill ID"
   email: "email@mail.mcgill.ca"
