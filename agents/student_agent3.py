@@ -10,15 +10,15 @@ class SearchTimeout(Exception):
     pass
 
 
-@register_agent("student_agent")
-class StudentAgent(Agent):
+@register_agent("student_agent3")
+class StudentAgent3(Agent):
     """Iterative-deepening alpha-beta with tactical ordering and a transposition table."""
     WIN_SCORE = 1_000_000
     INF = 2_000_000
 
     def __init__(self):
         super().__init__()
-        self.name = "StudentAgent2"
+        self.name = "StudentAgent3"
         self.deadline = 0.0
         self.max_player = PLAYER_1
         self.min_player = PLAYER_2

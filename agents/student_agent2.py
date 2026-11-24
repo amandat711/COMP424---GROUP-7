@@ -13,8 +13,8 @@ class SearchTimeout(Exception):
     """Raised when the search reaches its time deadline."""
     pass
 
-@register_agent("student_agent")          # do not change this string
-class StudentAgent(Agent):
+@register_agent("student_agent2")
+class StudentAgent2(Agent):
     def __init__(self):
         """Set up your agent. This runs once per game, before the first move, and must finish
         within INIT_TIME_LIMIT seconds."""
@@ -24,7 +24,7 @@ class StudentAgent(Agent):
         self.SAFETY_MARGIN = 0.50
         super().__init__()
         #current initiated fields 
-        self.name = "StudentAgent"
+        self.name = "StudentAgent2"
         self.deadline = 0.0
         self.max_player = PLAYER_1
         self.min_player = PLAYER_2
