@@ -2,8 +2,7 @@
 # last commit test - Amanda 
 from agents.agent import Agent
 from store import register_agent
-from helpers import (Move, get_valid_moves, execute_move, check_winner,
-                     check_endgame, random_move, copy_state, top_view, LINES)
+from helpers import Move, get_valid_moves, check_winner, top_view, LINES
 from constants import *
 import numpy as np
 import time
@@ -255,6 +254,28 @@ class StudentAgent2(Agent):
 
         return distance_score + threat_score + tempo_score + capture_score
 
+    @staticmethod
+    def _make(board, reserves, player, move):
+        """Apply a legal move, leaving any covered pieces in place."""
+        if move.src is None:
+            reserves[player, move.size] -= 1
+        else:
+            src_row, src_col = move.src
+            board[src_row, src_col, move.size] = EMPTY
+        dest_row, dest_col = move.dest
+        board[dest_row, dest_col, move.size] = player
+
+    @staticmethod
+    def _unmake(board, reserves, player, move):
+        """Restore the slots or reserve count changed by _make."""
+        dest_row, dest_col = move.dest
+        board[dest_row, dest_col, move.size] = EMPTY
+        if move.src is None:
+            reserves[player, move.size] += 1
+        else:
+            src_row, src_col = move.src
+            board[src_row, src_col, move.size] = player
+
     def can_win_now(self, board, reserves, player):
         """WIN CHECK: return a move that makes `player` win immediately, or None.
 
@@ -293,8 +314,7 @@ class StudentAgent2(Agent):
                     return Move(None, missing, size)
 
             # 2) move one of our top pieces from the board onto the missing cell.
-            #    Lifting it might uncover an opponent line (or break our own), so play it on
-            #    a copy and let check_winner decide.
+            #    Lifting it might uncover an opponent line or break our own.
             if not ALLOW_MOVES:
                 continue
             for src_row in range(BOARD_SIZE):
@@ -305,10 +325,12 @@ class StudentAgent2(Agent):
                     if size <= top_size:
                         continue                # too small to cover the missing cell
                     move = Move((src_row, src_col), missing, size)
-                    new_board, new_reserves = copy_state(board, reserves)
-                    execute_move(new_board, new_reserves, player, move)
-                    if check_winner(new_board, player) == player:
-                        return move
+                    self._make(board, reserves, player, move)
+                    try:
+                        if check_winner(board, player) == player:
+                            return move
+                    finally:
+                        self._unmake(board, reserves, player, move)
         return None
 
     def order_moves(self, moves, first_move):
@@ -397,45 +419,29 @@ class StudentAgent2(Agent):
                 if time.perf_counter() >= self.deadline:
                     raise SearchTimeout
 
-                #child state only when needed
-                new_board, new_reserves = copy_state(board, reserves)
-                execute_move(
-                    new_board,
-                    new_reserves,
-                    current_player,
-                    move
-                )
-                winner = check_winner(new_board, current_player)
-
-                # old path valid only along matching moves
                 child_on_path = on_path and move == first_move
-
-                #best possible max result
-                if winner == self.max_player:
-                    return self.WIN_SCORE, move, [move]
-
-                #check both players 
-                #+WIN_SCORE if MAX wins.
-                #-WIN_SCORE if MIN wins.
-                if winner == self.min_player:
-                    score = -self.WIN_SCORE
-                    child_path = []
-
-
-
-                #if nobody won 
-                else:
-                    score, _, child_path = self.minimax(
-                        new_board,
-                        new_reserves,
-                        depth - 1,
-                        False,
-                        alpha,
-                        beta,
-                        old_path,
-                        level + 1,
-                        child_on_path
-                    )
+                self._make(board, reserves, current_player, move)
+                try:
+                    winner = check_winner(board, current_player)
+                    if winner == self.max_player:
+                        return self.WIN_SCORE, move, [move]
+                    if winner == self.min_player:
+                        score = -self.WIN_SCORE
+                        child_path = []
+                    else:
+                        score, _, child_path = self.minimax(
+                            board,
+                            reserves,
+                            depth - 1,
+                            False,
+                            alpha,
+                            beta,
+                            old_path,
+                            level + 1,
+                            child_on_path
+                        )
+                finally:
+                    self._unmake(board, reserves, current_player, move)
                 #MAX Keeps move with the highest score 
                 if score > best_score:
                     best_score = score
@@ -457,38 +463,29 @@ class StudentAgent2(Agent):
                 if time.perf_counter() >= self.deadline:
                     raise SearchTimeout
 
-                #child state only when needed
-                new_board, new_reserves = copy_state(board, reserves)
-                execute_move(
-                    new_board,
-                    new_reserves,
-                    current_player,
-                    move
-                )
-                winner = check_winner(new_board, current_player)
-
-                # old path valid only along matching moves
                 child_on_path = on_path and move == first_move
-
-                #best possible min result
-                if winner == self.min_player:
-                    return -self.WIN_SCORE, move, [move]
-
-                if winner == self.max_player:
-                    score = self.WIN_SCORE
-                    child_path = []
-                else:
-                    score, _, child_path = self.minimax(
-                        new_board,
-                        new_reserves,
-                        depth - 1,
-                        True,
-                        alpha,
-                        beta,
-                        old_path,
-                        level + 1,
-                        child_on_path
-                    )
+                self._make(board, reserves, current_player, move)
+                try:
+                    winner = check_winner(board, current_player)
+                    if winner == self.min_player:
+                        return -self.WIN_SCORE, move, [move]
+                    if winner == self.max_player:
+                        score = self.WIN_SCORE
+                        child_path = []
+                    else:
+                        score, _, child_path = self.minimax(
+                            board,
+                            reserves,
+                            depth - 1,
+                            True,
+                            alpha,
+                            beta,
+                            old_path,
+                            level + 1,
+                            child_on_path
+                        )
+                finally:
+                    self._unmake(board, reserves, current_player, move)
                 #MIN retain lowest score 
                 if score < best_score:
                     best_score = score
