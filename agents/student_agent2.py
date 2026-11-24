@@ -30,6 +30,10 @@ class StudentAgent2(Agent):
         self.min_player = PLAYER_2
         # best path from previous ids depth
         self.old_path = []
+        # Start deeper IDS searches close to the last completed score.
+        # The window is wider than one threat score (200), so small heuristic
+        # changes do not cause an unnecessary full-window re-search.
+        self.ASPIRATION_WINDOW = 500
 
         # weights of the extra heuristics (used in heuristic_evaluation)
         # each line that is ONE piece away from a win
@@ -516,7 +520,7 @@ class StudentAgent2(Agent):
     """
 
 
-    def search_Algo(self, board, reserves, depth):
+    def search_Algo(self, board, reserves, depth, lower_bound, upper_bound):
         """Run one complete depth-limited Minimax search."""
 
         best_score, best_move, best_path = self.minimax(
@@ -524,8 +528,8 @@ class StudentAgent2(Agent):
             reserves,
             depth,
             maximizing_player=True,
-            alpha=float("-inf"),
-            beta=float("inf"),
+            alpha=lower_bound,
+            beta=upper_bound,
             old_path=self.old_path,
             level=0,
             on_path=True
@@ -571,19 +575,48 @@ class StudentAgent2(Agent):
 
         # IDS starts with a Minimax search depth of one.
         depth = 1
+        # There is no score estimate until the first IDS depth finishes.
+        previous_score = None
 
         #repeat Minimax at increasing depths until time runs out.
         while (time.perf_counter() - start) < search_time:
             try:
+                # Shallow searches are cheap and their scores can change quickly,
+                # so use the full alpha-beta interval for depths one and two.
+                lower_bound = float("-inf")
+                upper_bound = float("inf")
+
+                # At deeper levels, expect a score near the last completed IDS
+                # score.  The narrow interval creates earlier alpha-beta cutoffs.
+                if depth >= 3 and previous_score is not None:
+                    lower_bound = previous_score - self.ASPIRATION_WINDOW
+                    upper_bound = previous_score + self.ASPIRATION_WINDOW
+
                 new_bestMove, new_bestScore, new_bestPath = self.search_Algo(
-                    board, reserves, depth
+                    board, reserves, depth, lower_bound, upper_bound
                 )
+
+                # A result outside the aspiration window is only a bound, not an
+                # exact score.  Repeat this depth with the full interval.
+                aspiration_failed = (
+                    new_bestScore <= lower_bound
+                    or new_bestScore >= upper_bound
+                )
+                if aspiration_failed:
+                    new_bestMove, new_bestScore, new_bestPath = self.search_Algo(
+                        board,
+                        reserves,
+                        depth,
+                        float("-inf"),
+                        float("inf")
+                    )
             except SearchTimeout:
                 break
 
             #save only a fully completed search iteration.
             if new_bestMove is not None:
                 best_move = new_bestMove
+                previous_score = new_bestScore
                 # best path for next ids depth
                 self.old_path = new_bestPath
 
