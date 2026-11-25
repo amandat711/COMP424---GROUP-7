@@ -333,17 +333,34 @@ class StudentAgent2(Agent):
                         self._unmake(board, reserves, player, move)
         return None
 
-    def order_moves(self, moves, first_move):
-        """previous best-path move first"""
-        # previous best-path move first
-        if first_move in moves:
-            return [first_move] + [
-                move for move in moves
-                if move != first_move
-            ]
+    def order_moves(self, board, moves, first_move, current_player):
+        """Try the previous best move, then likely blocks and useful squares."""
+        owners, _ = top_view(board)
+        owners = owners.tolist()
+        opponent = self.min_player if current_player == self.max_player else self.max_player
+        open_lines = self.open_lines if self.open_lines is not None else LINES[WIN_LENGTH]
+        lines_through_square = {}
+        threats_through_square = {}
 
-        # original move order
-        return moves
+        for line in open_lines:
+            line_owners = [owners[row][col] for row, col in line]
+            if OBSTACLE in line_owners:
+                continue
+            opponent_threat = line_owners.count(opponent) == WIN_LENGTH - 1
+            for square, owner in zip(line, line_owners):
+                lines_through_square[square] = lines_through_square.get(square, 0) + 1
+                # Cover an opponent piece or fill the empty gap in their line.
+                if opponent_threat and owner != current_player:
+                    threats_through_square[square] = threats_through_square.get(square, 0) + 1
+
+        def priority(move):
+            return (
+                move == first_move,
+                threats_through_square.get(move.dest, 0),
+                lines_through_square.get(move.dest, 0),
+            )
+
+        return sorted(moves, key=priority, reverse=True)
 
 
 
@@ -404,7 +421,7 @@ class StudentAgent2(Agent):
         if on_path and level < len(old_path):
             first_move = old_path[level]
 
-        ordered_moves = self.order_moves(possible_moves, first_move)
+        ordered_moves = self.order_moves(board, possible_moves, first_move, current_player)
 
 
         #BEST MOVE - Decision making 
