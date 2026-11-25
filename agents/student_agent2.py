@@ -39,8 +39,6 @@ class StudentAgent2(Agent):
         self.W_THREATS_1 = 200
         # each line that is TWO pieces away from a win
         self.W_THREATS_2 = 20
-        # the player to move can win right now
-        self.TEMPO_SCORE = 100_000
         # each enemy piece trapped under one of our pieces
         self.W_CAPTURE = 25
         # lines that do not go through the obstacle (found once per turn in step())
@@ -49,107 +47,52 @@ class StudentAgent2(Agent):
 
     #HEURISTIC 1
     #Helper function to estimate / assign h(n) to all the possible ways that I can win vs my opponent ( + difference )
-    def estimate_distance(self, line, player, reserves, owners, sizes):
+    def available_pieces(self, reserves, owners, sizes):
+        """Count reserves and movable top pieces by player and size."""
+        pieces = {player: [int(count) for count in reserves[player]]
+                  for player in (self.max_player, self.min_player)}
+        if ALLOW_MOVES:
+            for row in range(BOARD_SIZE):
+                for col in range(BOARD_SIZE):
+                    owner = owners[row][col]
+                    if owner in pieces:
+                        pieces[owner][sizes[row][col]] += 1
+        return pieces
 
-        distance = 0
-        infinity = float("inf")
-
-        # reserve piece counts
-        available_pieces = [
-            int(reserves[player][size])
-            for size in range(NUM_SIZES)
-        ]
-
-        # each cell in the line
-        # visible owner and size
-        # ([row][col] works for numpy arrays AND plain lists; lists are much faster to index)
+    def estimate_distance(self, line, player, owners, sizes, piece_counts):
+        """Estimate the moves needed to fill a line with distinct pieces."""
+        available = piece_counts[player].copy()
+        missing_sizes = []
         for row, col in line:
             owner = owners[row][col]
-            top_size = sizes[row][col]
-
-            if owner == OBSTACLE:
-                return infinity
-            # cell already owned
+            size = sizes[row][col]
             if owner == player:
-                continue
-
-            # empty cell
-            if owner == EMPTY:
-                piece_to_use = None
-
-                # smallest reserve piece
-                for size in range(NUM_SIZES):
-                    if available_pieces[size] > 0:
-                        piece_to_use = size
-                        break
-
-                if piece_to_use is None:
-                    return infinity
-
-                # use the piece
-
-
-                available_pieces[piece_to_use] -= 1
-                # one move needed
-                distance += 1
-
-            # opponent cell
+                # Keep pieces that already hold this line in place.
+                if ALLOW_MOVES:
+                    available[size] -= 1
             else:
-                piece_to_use = None
-                # smallest larger reserve piece
-                for size in range(top_size + 1, NUM_SIZES):
-                    if available_pieces[size] > 0:
-                        piece_to_use = size
-                        break
-                # no piece can cover the opponent
-                if piece_to_use is None:
-                    return infinity
-                # use the piece
-                available_pieces[piece_to_use] -= 1
-                # one move needed
-                distance += 1
+                missing_sizes.append(size + 1)
 
-        # moves needed to complete the line
-        return distance
+        for minimum_size in missing_sizes:
+            # Use the smallest piece that fits and leave larger pieces free.
+            for size in range(minimum_size, NUM_SIZES):
+                if available[size] > 0:
+                    available[size] -= 1
+                    break
+            else:
+                return float("inf")
+        return len(missing_sizes)
 
     def distance_to_win(self, board, reserves, line_dists=None):
         """Estimate progress toward a winning line using h(n).
         line_dists: optional (my_dists, opp_dists) already computed by line_distances(),
         so the lines are not examined twice for the same position."""
-        # estimate my distance from the win - h(n)
-        # check for each line (skip lines that have the obstacle) how many moves I am from winning
-        # for each position of each line count how many positions do I occupy
-        # if the position is occupied by the opponent => check if small or medium then consider a position else if large the line is not good
-        # all the distances for all usable lines in array  => min (array_distances) = best h(n)
-        # distance = 0 => WIN_SCORE (BEST)
-
-        # do the same for the opponent
-        # Subtract to see if the heuristic favors me or my opponent.
         infinity = float("inf")
-        # at this point we have not examined anything and the distance for both is the largest (worst case)
-        my_dist = infinity
-        opp_dist = infinity
-
-        if line_dists is not None:
-            # distances already computed => just take the best (smallest) line of each player
-            my_dist = min(line_dists[0], default=infinity)
-            opp_dist = min(line_dists[1], default=infinity)
-            lines_to_check = []
-        else:
+        if line_dists is None:
             owners, sizes = top_view(board)
-            lines_to_check = LINES[WIN_LENGTH]
-
-        for line in lines_to_check:
-            # Lines containing the obstacle cannot be winning lines.
-            if any(owners[row, col] == OBSTACLE for row, col in line):
-                continue
-            #my estimated distance from the win
-            my_est_dist = self.estimate_distance(line, self.max_player, reserves, owners, sizes)
-            # opponent's estimate distance from the win 
-            opp_est_dist = self.estimate_distance(line, self.min_player, reserves, owners, sizes)
-            # update the distance ( min )
-            my_dist = min(my_dist, my_est_dist)
-            opp_dist = min(opp_dist, opp_est_dist)
+            line_dists = self.line_distances(reserves, owners.tolist(), sizes.tolist())
+        my_dist = min(line_dists[0], default=infinity)
+        opp_dist = min(line_dists[1], default=infinity)
 
         def h_n(distance):
             # h(n): a smaller distance receives a larger heuristic score.
@@ -167,17 +110,18 @@ class StudentAgent2(Agent):
 
     def line_distances(self, reserves, owners, sizes):
         """h(n) of EVERY usable line for both players (not just the best one).
-        Shared by heuristics 1, 2 and 3 so the lines are only examined once per leaf."""
+        Shared by distance and threat scoring."""
         my_dists = []
         opp_dists = []
+        piece_counts = self.available_pieces(reserves, owners, sizes)
         # open lines are found once per turn in step(); fall back to all lines if not set
         lines = self.open_lines if self.open_lines is not None else LINES[WIN_LENGTH]
         for line in lines:
             # Lines containing the obstacle cannot be winning lines.
             if any(owners[row][col] == OBSTACLE for row, col in line):
                 continue
-            my_dists.append(self.estimate_distance(line, self.max_player, reserves, owners, sizes))
-            opp_dists.append(self.estimate_distance(line, self.min_player, reserves, owners, sizes))
+            my_dists.append(self.estimate_distance(line, self.max_player, owners, sizes, piece_counts))
+            opp_dists.append(self.estimate_distance(line, self.min_player, owners, sizes, piece_counts))
         return my_dists, opp_dists
 
     #HEURISTIC 2
@@ -193,17 +137,6 @@ class StudentAgent2(Agent):
                 + self.W_THREATS_2 * (my_two - opp_two))
 
     #HEURISTIC 3
-    def immediate_win_threat(self, my_dists, opp_dists, player_to_move):
-        """Use whose turn it is.
-        A line at distance 1 is completed by one reserve piece, and a placement can never uncover
-        the other player's line, so if the player TO MOVE has such a line they win this turn."""
-        if player_to_move == self.max_player and 1 in my_dists:
-            return self.TEMPO_SCORE
-        if player_to_move == self.min_player and 1 in opp_dists:
-            return -self.TEMPO_SCORE
-        return 0
-
-    #HEURISTIC 4
     def captured_pieces(self, stacks, owners, sizes):
         """Reward trapping enemy pieces.
         An enemy piece under one of our pieces does not count for any line and cannot move
@@ -227,7 +160,7 @@ class StudentAgent2(Agent):
         return self.W_CAPTURE * (my_captures - opp_captures)
 
 
-    def heuristic_evaluation(self, board, reserves, player_to_move):
+    def heuristic_evaluation(self, board, reserves):
         """Combine the three heuristic scores."""
         # SPEED: compute the top view ONCE and share it with every heuristic.
         # Plain Python lists are much faster to index one cell at a time than numpy arrays.
@@ -236,23 +169,15 @@ class StudentAgent2(Agent):
         sizes = sizes_np.tolist()
         reserve_counts = reserves.tolist()
 
-        # per-line distances, shared by heuristics 1, 2 and 3
+        # Share line distances between distance and threat scoring.
         my_dists, opp_dists = self.line_distances(reserve_counts, owners, sizes)
 
-        #get call all heuristics functions and sum them up
         distance_score = self.distance_to_win(board, reserves, (my_dists, opp_dists))
-
-        #ADD HEURISTIC SCORE TOGETHER
-        #opponent_score = self.opponent_immediate_win(
-        #    board, reserves, player_to_move
-        #)
-        #return distance_score + opponent_score
-
         threat_score = self.threat_count(my_dists, opp_dists)
-        tempo_score = self.immediate_win_threat(my_dists, opp_dists, player_to_move)
         capture_score = self.captured_pieces(board.tolist(), owners, sizes)
 
-        return distance_score + threat_score + tempo_score + capture_score
+        # Minimax already checks actual immediate wins before evaluating.
+        return distance_score + threat_score + capture_score
 
     @staticmethod
     def _make(board, reserves, player, move):
@@ -413,7 +338,7 @@ class StudentAgent2(Agent):
         ##evaluate the position at the depth limit.
         if depth <= 0:
             # many leaves ==> must compare based on heuristics 
-            position_score = self.heuristic_evaluation(board, reserves, current_player)
+            position_score = self.heuristic_evaluation(board, reserves)
             return position_score, None, []
 
         # matching move from previous best path
