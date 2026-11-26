@@ -29,9 +29,7 @@ class StudentAgent2(Agent):
         self.min_player = PLAYER_2
         # best path from previous ids depth
         self.old_path = []
-        # Start deeper IDS searches close to the last completed score.
-        # The window is wider than one threat score (200), so small heuristic
-        # changes do not cause an unnecessary full-window re-search.
+        # Aspiration half-width relative to the previous depth's score
         self.ASPIRATION_WINDOW = 500
 
         # weights of the extra heuristics (used in heuristic_evaluation)
@@ -48,7 +46,7 @@ class StudentAgent2(Agent):
     #HEURISTIC 1
     #Helper function to estimate / assign h(n) to all the possible ways that I can win vs my opponent ( + difference )
     def available_pieces(self, reserves, owners, sizes):
-        """count reserves and movable top pieces by player and size."""
+        """Reserve and movable top-piece counts by player and size"""
         pieces = {player: [int(count) for count in reserves[player]]
                   for player in (self.max_player, self.min_player)}
         if ALLOW_MOVES:
@@ -60,21 +58,21 @@ class StudentAgent2(Agent):
         return pieces
 
     def estimate_distance(self, line, player, owners, sizes, piece_counts):
-        """estimate the moves needed to fill a line with distinct pieces."""
+        """Estimated moves to complete a line using distinct pieces"""
         available = piece_counts[player].copy()
         missing_sizes = []
         for row, col in line:
             owner = owners[row][col]
             size = sizes[row][col]
             if owner == player:
-                # Keep pieces that already hold this line in place.
+                # Exclusion of pieces already holding the line
                 if ALLOW_MOVES:
                     available[size] -= 1
             else:
                 missing_sizes.append(size + 1)
 
         for minimum_size in missing_sizes:
-            # Use the smallest piece that fits and leave larger pieces free.
+            # Smallest fitting piece, used once per line
             for size in range(minimum_size, NUM_SIZES):
                 if available[size] > 0:
                     available[size] -= 1
@@ -110,7 +108,7 @@ class StudentAgent2(Agent):
 
     def line_distances(self, reserves, owners, sizes):
         """h(n) of EVERY usable line for both players (not just the best one).
-        Shared by distance and threat scoring."""
+        Shared input for distance and threat scoring"""
         my_dists = []
         opp_dists = []
         piece_counts = self.available_pieces(reserves, owners, sizes)
@@ -169,19 +167,19 @@ class StudentAgent2(Agent):
         sizes = sizes_np.tolist()
         reserve_counts = reserves.tolist()
 
-        # share line distances between distance and threat scoring.
+        # Shared distances for progress and threats
         my_dists, opp_dists = self.line_distances(reserve_counts, owners, sizes)
 
         distance_score = self.distance_to_win(board, reserves, (my_dists, opp_dists))
         threat_score = self.threat_count(my_dists, opp_dists)
         capture_score = self.captured_pieces(board.tolist(), owners, sizes)
 
-        # minimax already checks actual immediate wins before evaluating.
+        # Immediate wins handled in minimax
         return distance_score + threat_score + capture_score
 
     @staticmethod
     def _make(board, reserves, player, move):
-        """Apply a legal move, leaving any covered pieces in place."""
+        """In-place legal move with covered pieces unchanged"""
         if move.src is None:
             reserves[player, move.size] -= 1
         else:
@@ -192,7 +190,7 @@ class StudentAgent2(Agent):
 
     @staticmethod
     def _unmake(board, reserves, player, move):
-        """Restore the slots or reserve count changed by _make."""
+        """Restoration of board slots or reserve count"""
         dest_row, dest_col = move.dest
         board[dest_row, dest_col, move.size] = EMPTY
         if move.src is None:
@@ -239,7 +237,7 @@ class StudentAgent2(Agent):
                     return Move(None, missing, size)
 
             # 2) move one of our top pieces from the board onto the missing cell.
-            #    Lifting it might uncover an opponent line or break our own.
+            #    Risk of an exposed opponent line or a broken friendly line
             if not ALLOW_MOVES:
                 continue
             for src_row in range(BOARD_SIZE):
@@ -259,7 +257,7 @@ class StudentAgent2(Agent):
         return None
 
     def order_moves(self, board, moves, first_move, current_player):
-        """Try the previous best move, then likely blocks and useful squares."""
+        """Previous best move, likely blocks, then open-line count"""
         owners, _ = top_view(board)
         owners = owners.tolist()
         opponent = self.min_player if current_player == self.max_player else self.max_player
@@ -274,7 +272,7 @@ class StudentAgent2(Agent):
             opponent_threat = line_owners.count(opponent) == WIN_LENGTH - 1
             for square, owner in zip(line, line_owners):
                 lines_through_square[square] = lines_through_square.get(square, 0) + 1
-                # Cover an opponent piece or fill the empty gap in their line.
+                # Opponent piece to cover or gap to fill
                 if opponent_threat and owner != current_player:
                     threats_through_square[square] = threats_through_square.get(square, 0) + 1
 
@@ -514,19 +512,17 @@ class StudentAgent2(Agent):
 
         # IDS starts with a Minimax search depth of one.
         depth = 1
-        # There is no score estimate until the first IDS depth finishes.
+        # Score from the last completed depth
         previous_score = None
 
         #repeat Minimax at increasing depths until time runs out.
         while (time.perf_counter() - start) < search_time:
             try:
-                # Shallow searches are cheap and their scores can change quickly,
-                # so use the full alpha-beta interval for depths one and two.
+                # Full window for depths 1 and 2
                 lower_bound = float("-inf")
                 upper_bound = float("inf")
 
-                # At deeper levels, expect a score near the last completed IDS
-                # score.  The narrow interval creates earlier alpha-beta cutoffs.
+                # Narrow window around the previous score from depth 3 onward
                 if depth >= 3 and previous_score is not None:
                     lower_bound = previous_score - self.ASPIRATION_WINDOW
                     upper_bound = previous_score + self.ASPIRATION_WINDOW
@@ -535,8 +531,7 @@ class StudentAgent2(Agent):
                     board, reserves, depth, lower_bound, upper_bound
                 )
 
-                # A result outside the aspiration window is only a bound, not an
-                # exact score.  Repeat this depth with the full interval.
+                # Full-window retry after a fail-low or fail-high
                 aspiration_failed = (
                     new_bestScore <= lower_bound
                     or new_bestScore >= upper_bound
