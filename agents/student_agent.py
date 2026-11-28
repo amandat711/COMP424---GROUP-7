@@ -320,16 +320,15 @@ class StudentAgent2(Agent):
         winning_move = self.can_win_now(board, reserves, current_player)
         if winning_move is not None:
             if maximizing_player:
-                return self.WIN_SCORE, winning_move, [winning_move]
-            return -self.WIN_SCORE, winning_move, [winning_move]
+                return self.WIN_SCORE + depth, winning_move, [winning_move]
+            return -(self.WIN_SCORE + depth), winning_move, [winning_move]
 
         possible_moves = get_valid_moves(board,reserves,current_player)
 
         # a player with no legal moves loses immediately.
         if not possible_moves:
             return (
-                -self.WIN_SCORE if maximizing_player else self.WIN_SCORE,
-                None,
+                -(self.WIN_SCORE + depth) if maximizing_player else self.WIN_SCORE + depth,                None,
                 []
             )
         #When its time to evaluate the leaves.
@@ -364,9 +363,9 @@ class StudentAgent2(Agent):
                 try:
                     winner = check_winner(board, current_player)
                     if winner == self.max_player:
-                        return self.WIN_SCORE, move, [move]
+                        return self.WIN_SCORE + depth, move, [move]
                     if winner == self.min_player:
-                        score = -self.WIN_SCORE
+                        score = -(self.WIN_SCORE + depth)
                         child_path = []
                     else:
                         score, _, child_path = self.minimax(
@@ -408,9 +407,9 @@ class StudentAgent2(Agent):
                 try:
                     winner = check_winner(board, current_player)
                     if winner == self.min_player:
-                        return -self.WIN_SCORE, move, [move]
+                        return -(self.WIN_SCORE + depth), move, [move]
                     if winner == self.max_player:
-                        score = self.WIN_SCORE
+                        score = self.WIN_SCORE + depth
                         child_path = []
                     else:
                         score, _, child_path = self.minimax(
