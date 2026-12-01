@@ -507,16 +507,8 @@ class StudentAgent2(Agent):
 
 
 
-    def step(self, board, re    def step(self, board, reserves, player, opponent):
-        """Safety net (Imane): any unexpected error returns a legal move instead of costing a strike."""
-        try:
-            return self._search_step(board, reserves, player, opponent)
-        except Exception:
-            legal_moves = get_valid_moves(board, reserves, player)
-            return legal_moves[0] if legal_moves else None
-
-    def _search_step(self, board, reserves, player, opponent):
-        """Return the best move from the last completed threshold iteration."""serves, player, opponent):
+    def step(self, board, reserves, player, opponent):
+        """Return the best move from the last completed threshold iteration."""
 
         #start timing immediately so move generation is included in step time.
         start = time.perf_counter()
