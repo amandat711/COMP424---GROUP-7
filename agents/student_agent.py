@@ -226,8 +226,6 @@ class StudentAgent2(Agent):
             src_row, src_col = move.src
             board[src_row, src_col, move.size] = player
 
-    # win/loss scores now include +depth so the agent prefers the
-    # fastest win and the slowest loss (depth = remaining search depth)
     def can_win_now(self, board, reserves, player):
         """WIN CHECK: return a move that makes `player` win immediately, or None.
 
@@ -349,8 +347,8 @@ class StudentAgent2(Agent):
         winning_move = self.can_win_now(board, reserves, current_player)
         if winning_move is not None:
             if maximizing_player:
-                return self.WIN_SCORE, winning_move, [winning_move] # +depth = faster win scores higher
-            return -(self.WIN_SCORE), winning_move, [winning_move] # slower loss scores higher
+                return self.WIN_SCORE, winning_move, [winning_move]
+            return -(self.WIN_SCORE), winning_move, [winning_move]
 
         possible_moves = get_valid_moves(board,reserves,current_player)
 
