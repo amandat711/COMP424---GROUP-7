@@ -349,15 +349,15 @@ class StudentAgent2(Agent):
         winning_move = self.can_win_now(board, reserves, current_player)
         if winning_move is not None:
             if maximizing_player:
-                return self.WIN_SCORE + depth, winning_move, [winning_move] # +depth = faster win scores higher
-            return -(self.WIN_SCORE + depth), winning_move, [winning_move] # slower loss scores higher
+                return self.WIN_SCORE, winning_move, [winning_move] # +depth = faster win scores higher
+            return -(self.WIN_SCORE), winning_move, [winning_move] # slower loss scores higher
 
         possible_moves = get_valid_moves(board,reserves,current_player)
 
         # a player with no legal moves loses immediately.
         if not possible_moves:
             return (
-                -(self.WIN_SCORE + depth) if maximizing_player else self.WIN_SCORE + depth,                
+                -(self.WIN_SCORE) if maximizing_player else self.WIN_SCORE,                
                 None,
                 []
             )
@@ -393,9 +393,9 @@ class StudentAgent2(Agent):
                 try:
                     winner = check_winner(board, current_player)
                     if winner == self.max_player:
-                        return self.WIN_SCORE + depth, move, [move]
+                        return self.WIN_SCORE, move, [move]
                     if winner == self.min_player:
-                        score = -(self.WIN_SCORE + depth)
+                        score = -(self.WIN_SCORE)
                         child_path = []
                     else:
                         score, _, child_path = self.minimax(
@@ -437,9 +437,9 @@ class StudentAgent2(Agent):
                 try:
                     winner = check_winner(board, current_player)
                     if winner == self.min_player:
-                        return -(self.WIN_SCORE + depth), move, [move]
+                        return -(self.WIN_SCORE), move, [move]
                     if winner == self.max_player:
-                        score = self.WIN_SCORE + depth
+                        score = self.WIN_SCORE
                         child_path = []
                     else:
                         score, _, child_path = self.minimax(
@@ -508,6 +508,14 @@ class StudentAgent2(Agent):
 
 
     def step(self, board, reserves, player, opponent):
+        """Safety net (Imane): any unexpected error returns a legal move instead of costing a strike."""
+        try:
+            return self._search_step(board, reserves, player, opponent)
+        except Exception:
+            legal_moves = get_valid_moves(board, reserves, player)
+            return legal_moves[0] if legal_moves else None
+
+    def _search_step(self, board, reserves, player, opponent):
         """Return the best move from the last completed threshold iteration."""
 
         #start timing immediately so move generation is included in step time.
