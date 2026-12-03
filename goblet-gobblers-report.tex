@@ -1,0 +1,168 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,hmargin=0.95in,vmargin=0.8in]{geometry}
+\usepackage{amsmath,booktabs,tabularx,microtype}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.4em}
+\title{Goblet Gobblers\\\large COMP 424 Final Project Report}
+\author{\url{https://github.com/amandat711/COMP424---GROUP-7}\\[0.25em]Group 7}
+\date{Fall 2026}
+\begin{document}
+\maketitle
+
+\section{Executive Summary}
+We developed a Goblet Gobblers agent in \texttt{student\_agent.py} using minimax, alpha-beta pruning, iterative deepening, and heuristic evaluation. The agent searches progressively deeper within the two-second move limit and returns the best move from its last completed search. It saves a legal fallback before searching.
+
+We made four improvements on top of our base search algorithm. Aspiration windows start deeper searches near the previous score to encourage earlier pruning. Reversible move simulation avoids copying the board and reserves for every candidate. Threat-first move ordering checks likely defensive moves earlier. The updated evaluation counts movable pieces on the board as well as pieces in reserve.
+
+Overall, our results show that balancing search depth, heuristic evaluation, and computation time is essential. Simpler optimizations, such as reusing the previous best path, proved more effective in our tests than more expensive move-ordering methods. Comparisons with earlier versions suggest performance improvements, although different test seeds prevent direct conclusions about their causes.
+
+\section{Agent Design}
+\subsection{State Representation and Reversible Moves}
+The agent tracks the 4-by-4 board, the blocked square, both players' reserves, and whose turn it is. It keeps every piece in each stack because moving a top piece can uncover another piece and give the opponent a win. The game framework lists legal moves and checks who wins. To test a move, the agent makes it and then undoes it, restoring the board and reserves even if the search stops early.
+
+\subsection{Minimax, Iterative Deepening, and Alpha-Beta Pruning}
+Minimax treats our agent as the maximizing player and the opponent as the minimizing player. The search alternates between them to consider each move and its replies. We consulted McIlhargey's Isolation agent for minimax and the COMP 424 lecture slides for alpha-beta pruning \cite{mcilhargey,course}.
+
+With average branching factor \(b\) and depth \(d\), an exhaustive minimax search can require \(O(b^d)\) work. Alpha-beta tracks a lower bound \(\alpha\) and an upper bound \(\beta\). When \(\alpha \geq \beta\), remaining alternatives at that node cannot change the decision supported by the bounds. Alpha-beta has the same worst-case complexity as minimax. With ideal move ordering, its cost can approach \(O(b^{d/2})\).
+
+Iterative deepening searches at depth one, then depth two, and continues while time remains. It saves the score, move, and best path after each completed iteration. We measure wall time with time.perf\_counter() and reserve a 0.50-second safety margin, leaving roughly 1.50 seconds to search. If a deeper iteration hits the deadline, the agent returns the most recent completed depth's move. It uses the legal fallback if no iteration finishes.
+
+\subsection{Aspiration Windows}
+The first two depths use the full score range. From depth three onward, the agent begins within 500 points of the previous completed score. For example, a score of 200 gives a window from \(-300\) to 700. A result strictly inside the window can be accepted. A result at or beyond either edge triggers a full-window retry at the same depth. If that retry times out, the previous completed depth still determines the move. A narrow window can produce earlier cutoffs, while a volatile score can make the retry cost more than a single full-window search.
+
+\subsection{Move Ordering}
+We introduced move ordering to help alpha-beta find cutoffs sooner \cite{ordering}. Our first method prioritized immediate wins, defensive moves, and the best first move from the previous search. Checking possible replies required extra simulations. This left less time for search, and performance against greedy dropped in that round of tests.
+
+We then reused the full best path from the previous completed search. When the current branch follows that path, the agent tries the next saved move first. In the final version, we also rank the other moves using the current board. We try likely blocks first, such as filling a gap or covering a piece in a near-winning line. Ties favor squares that belong to more open winning lines. This works for both players, and minimax still checks whether a likely block works. Section~3.1 gives the results.
+
+\subsection{Heuristic Evaluation and Terminal Checks}
+At the depth limit, the agent compares both players using three factors.
+
+\begin{enumerate}
+\item \textbf{Distance to the closest winning line.} We skip lines that cross the obstacle and count how many squares each player still needs. We look for pieces in reserve or top pieces that can move from outside the line. An empty square accepts any size, while covering a piece takes a larger one. We use the smallest piece that fits and count it only once per line. The closest line that can be filled earns \(10^{\mathrm{WIN\_LENGTH}-d}\), where \(d\) is the number of squares still needed. An impossible line earns zero and a completed line earns 1,000,000 points.
+\item \textbf{Near-winning lines.} We count lines that look one or two moves away from completion. A one-move threat earns more because it may force the opponent to defend on their next turn. Several such lines give the player more ways to win, although one move can sometimes block more than one line.
+\item \textbf{Covered opponent pieces.} We give a small bonus for opponent pieces buried under our own and a penalty when the opponent covers ours. A buried piece cannot move or count toward a winning line until it is uncovered.
+
+\end{enumerate}
+
+The evaluation subtracts the opponent's contribution from our own. We removed a large heuristic tempo bonus because a relocation that looks like a one-move completion can reveal an opponent win. The search still checks actual immediate wins and uses terminal scores of \(+1{,}000{,}000\) or \(-1{,}000{,}000\). With movement enabled, having no legal move is a loss.
+
+\section{Quantitative Analysis}
+\subsection{Testing Method and Results}
+We compare with an earlier revision of \texttt{student\_agent.py} to measure progress over our previous implementation. The supplied greedy agent gives us a benchmark that responds to immediate threats. The supplied random agent provides a basic check on playing strength, legality, and timing. In matched games, we keep the rules, time limits, and starting configurations consistent and swap seats on each seed. A win earns one point and a draw earns half a point.
+
+We began with minimax, then added alpha-beta pruning, tried an initial move-ordering method, and switched to improved best-path ordering. Table~\ref{tab:historical} shows the benchmarks in that order. Against greedy, the match scores were 65.0\%, 93.3\%, 68.3\%, and 98.3\%, respectively. All four revisions won all 30 games against random play.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.23\linewidth}p{0.23\linewidth}XX@{}}
+\toprule
+Earlier revision & Greedy W--D--L & Greedy score & Random W--D--L \\
+\midrule
+Original minimax & 9--21--0 & 65.0\% & 30--0--0 \\
+Alpha-beta & 28--0--2 & 93.3\% & 30--0--0 \\
+Earlier move ordering & 12--17--1 & 68.3\% & 30--0--0 \\
+Improved best-path order & 29--1--0 & 98.3\% & 30--0--0 \\
+\bottomrule
+\end{tabularx}
+\caption{Historical benchmarks from the earlier strict-mode tests, with 30 games per revision per opponent.}
+\label{tab:historical}
+\end{table}
+
+We used a separate development file, \texttt{student\_agent2.py}, to try aspiration windows, reversible moves, threat-first ordering, and movable-piece evaluation. It started with the same basic search as \texttt{student\_agent.py}. Comparing it with saved earlier revisions helped us see what each change contributed. For the evaluation test, both versions faced the same earlier opponent on the same seeds and in the same seats. Table~\ref{tab:improvements} summarizes the results. The final submission remains \texttt{student\_agent.py}.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.23\linewidth}p{0.23\linewidth}XX@{}}
+\toprule
+Improvement & Test & Earlier revision & Improved revision \\
+\midrule
+Aspiration window & 30 head-to-head games & 1--25--4 (45.0\%) & 4--25--1 (55.0\%) \\
+Reversible moves & 24 fixed-depth positions & 5,517 nodes/s & 5,814 nodes/s (+5.4\%) \\
+Threat-first ordering & Eight positions at depth 3 & 155,636 nodes, 28.01 s & 70,520 nodes, 11.93 s \\
+Movable-piece evaluation & 30 games per revision, same opponent & 15--15--0 (75.0\%) & 20--10--0 (83.3\%) \\
+\bottomrule
+\end{tabularx}
+\caption{New improvement tests. Game records are wins--draws--losses. Percentages in game rows are match scores. Search timings are CPU time.}
+\label{tab:improvements}
+\end{table}
+
+Aspiration windows scored 55.0\% against the full-window revision. Both reversible-move versions visited 363,184 nodes and returned identical scores, moves, and best paths. Reversing moves raised throughput by 5.4\%. Threat-first ordering preserved minimax scores while reducing nodes by 55\% and CPU time by 57\%. The evaluation change turned eight draws into wins and three wins into draws. A paired comparison by seed gave \(p\approx0.23\), so the observed gain remains statistically inconclusive.
+
+The current submission passed the Python 3.11 validator, winning all four games against random play with a 1.50-second maximum move time and zero strikes or forfeits. We would repeat 30 strict, seat-swapped games per supplied opponent using the exact submission file and matched seeds for the earlier and improved revisions.
+
+\subsection{Depth, Breadth, and Game Configuration}
+Each search starts with a set depth. Some branches stop sooner because the game ends or alpha-beta skips the remaining moves. Turns with more legal moves take more work, so the agent may finish fewer depths before time runs out. We counted positions in fixed-depth tests. In full games, we did not record the deepest completed search or how often the narrow window needed a retry.
+
+An obstacle on a diagonal leaves seven winning lines, while an obstacle elsewhere leaves eight. Fewer large pieces make it harder to cover medium pieces. Early turns offer more empty squares for placements. Later, moving pieces and uncovering stacks matter more. We did not test these effects separately.
+
+\subsection{Expected Performance}
+Table~\ref{tab:historical} shows that all earlier revisions won every game against random play and that the best-path revision scored 98.3\% against greedy. Table~\ref{tab:improvements} shows that later changes reduced search work and improved results against an earlier revision. We expect the submission to do well against random and greedy play under similar starting conditions and time limits. We would need more games to predict how often it might win against stronger players or the official alpha-beta baseline.
+
+\subsection{Final Agent Run}
+This was our last run of the final agent. We played 30 strict, seat-swapped games against each opponent. The agent performed well against all four opponents, with 95 wins, 24 draws, and one loss overall. The one loss against MCTS happened in the same game as a soft timeout. There were no illegal moves, exceptions, or forfeits.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.23\linewidth}p{0.23\linewidth}XX@{}}
+\toprule
+Opponent & W--D--L & Match score & Step time: max / mean \\
+\midrule
+Random agent & 30--0--0 & 100.0\% & 1.51 s / 1.26 s \\
+Greedy agent & 29--1--0 & 98.3\% & 1.56 s / 1.32 s \\
+Alpha-beta agent & 17--13--0 & 78.3\% & 1.53 s / 1.45 s \\
+MCTS agent & 19--10--1 & 80.0\% & 4.97 s / 1.44 s \\
+\bottomrule
+\end{tabularx}
+\caption{Final strict-mode results for \texttt{student\_agent.py}, with 30 seat-swapped games per opponent. Game records are wins--draws--losses.}
+\label{tab:final-run}
+\end{table}
+
+\section{Strengths and Limitations}
+\subsection{Strengths}
+\begin{itemize}
+\item \textbf{Less work to finish a search.} Checking the previous best path and likely blocks early helped alpha-beta skip more moves. At depth three, the new ordering searched 55\% fewer positions while returning the same scores.
+\item \textbf{Less work per move.} Making and undoing moves avoids copying the board and reserves for every candidate. This raised throughput by 5.4\% on the fixed-depth test.
+\item \textbf{Better evaluation with empty reserves.} Counting movable pieces helps the agent see ways to finish a line even without reserve pieces. The new evaluation earned five more wins in the matched 30-game comparison.
+\item \textbf{A legal move ready at the deadline.} Iterative deepening saves the last completed result. If a narrow-window retry times out, the agent still has a move from the previous depth.
+\end{itemize}
+
+\subsection{Limitations}
+\begin{itemize}
+\item \textbf{Narrow-window retries cost time.} A large score change can force the agent to search the same depth twice, leaving less time to look ahead.
+\item \textbf{Move ordering is an estimate.} A move that looks like a block can expose a threat when it lifts a piece. The search still has to check what happens.
+\item \textbf{Threats can overlap.} Two lines may need the same piece or share a square. One move may stop both even though the evaluation credits both.
+\item \textbf{The tests cover a limited range of opponents.} Earlier runs used different seeds, and fixed-depth tests used selected positions. We cannot use them to predict an exact tournament win rate.
+\end{itemize}
+
+\section{Future Improvements}
+\subsection{Refine the Transposition Table}
+A transposition table saves search results so the agent can reuse them when different move sequences reach the same position. We adapted the idea from Nelson Elhage's \texttt{ultimattt} source code \cite{elhage}. Our prototype used the full stacks, both reserves, and whose turn it was to identify a position. It saved the search depth, score, and preferred move, and cleared the table each turn.
+
+In 30 seat-swapped games, the cached revision won 2 games (6.7\%) and the uncached revision won 1 (3.3\%). With 27 draws, their match scores were 51.7\% and 48.3\%. We removed the prototype because this small gap did not show a clear benefit. Future tests would count how often the agent reuses a result and check whether it can finish deeper searches in the same time.
+
+\subsection{Improve Decisions in Drawn and Tactical Positions}
+\begin{itemize}
+\item \textbf{Try a different move when the game repeats.} If players keep moving the same pieces back and forth, try a similarly scored move that still stops any immediate win.
+\item \textbf{Look one move further when there is a threat.} If the opponent has three in a row at the search limit, check whether filling the gap or covering a piece can stop the win. Test the change separately under the same time limit.
+\end{itemize}
+
+\section{External Sources and AI Disclosure}
+\begin{itemize}
+\item \textbf{Transposition-table research.} We used Google to find explanations of a concept we had not covered in class. We asked ChatGPT to help us understand Elhage's source code and adapt the idea to our Python search. We tested the prototype and removed it from the submission.
+\item \textbf{Testing newer and older versions.} We asked ChatGPT how to adapt the simulator commands we used against the random and greedy agents. We used the same command format with a newer and an earlier version of \texttt{student\_agent.py} as the two opponents, swapping seats on each seed.
+\item \textbf{Report formatting.} We used AI to format the LaTeX report and align the tables.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{mcilhargey} J. McIlhargey. \emph{Isolation Adversarial Search Agent}. GitHub. \url{https://github.com/jmcilhargey/isolation-adversarial-search-agent}.
+\bibitem{course} COMP 424. \emph{Course lecture slides on Minimax and Alpha-Beta Pruning}. McGill University, Fall 2026.
+\bibitem{ordering} McGill University Institutional Repository. \emph{Move-ordering research source}. \url{https://mcgill.scholaris.ca/items/849493e0-4c8c-47ad-aa9c-2351148bbcc1}.
+\bibitem{elhage} N. Elhage. \emph{ultimattt}, \texttt{src/lib/table.rs}. GitHub. \url{https://github.com/nelhage/ultimattt/blob/master/src/lib/table.rs}.
+\bibitem{chatgpt} OpenAI. \emph{ChatGPT}. \url{https://chatgpt.com/}.
+\end{thebibliography}
+\end{document}
