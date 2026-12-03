@@ -149,6 +149,8 @@ In 30 seat-swapped games, the cached revision won 2 games (6.7\%) and the uncach
 \begin{itemize}
 \item \textbf{Try a different move when the game repeats.} If players keep moving the same pieces back and forth, try a similarly scored move that still stops any immediate win.
 \item \textbf{Look one move further when there is a threat.} If the opponent has three in a row at the search limit, check whether filling the gap or covering a piece can stop the win. Test the change separately under the same time limit.
+\item \textbf{Reserve strength.} The evaluation counts reserve and movable pieces only to decide whether a line can be completed. A separate factor could compare how many Large and Medium pieces each player still holds, considering that a player with only small pieces left cannot cover anything.
+\item \textbf{Uncovering risk.} The game rules note that lifting a piece can expose an opponents line. A factor could penalize positions where one of our top pieces sits on an opponent piece that is part of a near complete line, because moving it would give the opponent that line.
 \end{itemize}
 
 \subsection{Other Ideas Tested and Removed}
