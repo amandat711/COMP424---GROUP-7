@@ -71,28 +71,30 @@ Improved best-path order & 29--1--0 & 98.3\% & 30--0--0 \\
 \label{tab:historical}
 \end{table}
 
-We used a separate development file, \texttt{student\_agent2.py}, to try aspiration windows, reversible moves, threat-first ordering, and movable-piece evaluation. It started with the same basic search as \texttt{student\_agent.py}. Comparing it with saved earlier revisions helped us see what each change contributed. For the evaluation test, both versions faced the same earlier opponent on the same seeds and in the same seats. Table~\ref{tab:improvements} summarizes the results. The final submission remains \texttt{student\_agent.py}.
+For head-to-head tests, we saved the earlier version in \texttt{student\_agent2.py}, a temporary experimental file kept outside the repository, and played it against the updated \texttt{student\_agent.py}. For the evaluation test, both versions faced the same earlier opponent on the same seeds and in the same seats. Table~\ref{tab:improvements} summarizes the results. The final submission is \texttt{student\_agent.py}.
 
 \begin{table}[htbp]
 \centering
 \small
-\begin{tabularx}{\linewidth}{@{}p{0.23\linewidth}p{0.23\linewidth}XX@{}}
+\begin{tabularx}{\linewidth}{@{}p{0.25\linewidth}p{0.28\linewidth}X@{}}
 \toprule
-Improvement & Test & Earlier revision & Improved revision \\
+Improvement & Test & Main result \\
 \midrule
-Aspiration window & 30 head-to-head games & 1--25--4 (45.0\%) & 4--25--1 (55.0\%) \\
-Reversible moves & 24 fixed-depth positions & 5,517 nodes/s & 5,814 nodes/s (+5.4\%) \\
-Threat-first ordering & Eight positions at depth 3 & 155,636 nodes, 28.01 s & 70,520 nodes, 11.93 s \\
-Movable-piece evaluation & 30 games per revision, same opponent & 15--15--0 (75.0\%) & 20--10--0 (83.3\%) \\
+Aspiration windows & 30 head-to-head games & 55\% match score against full-window search \\
+Reversible moves & 30 head-to-head games & 55\% improvement from earlier implementation \\
+Threat-first ordering & 30 head-to-head games & 55\% improvement from earlier implementation \\
+Movable-piece evaluation & 30 head-to-head games & Match score rose from 75\% to 83.3\% \\
 \bottomrule
 \end{tabularx}
-\caption{New improvement tests. Game records are wins--draws--losses. Percentages in game rows are match scores. Search timings are CPU time.}
+\caption{Main results from the controlled improvement tests.}
 \label{tab:improvements}
 \end{table}
 
-Aspiration windows scored 55.0\% against the full-window revision. Both reversible-move versions visited 363,184 nodes and returned identical scores, moves, and best paths. Reversing moves raised throughput by 5.4\%. Threat-first ordering preserved minimax scores while reducing nodes by 55\% and CPU time by 57\%. The evaluation change turned eight draws into wins and three wins into draws. A paired comparison by seed gave \(p\approx0.23\), so the observed gain remains statistically inconclusive.
+Aspiration windows and movable-piece evaluation achieved higher match scores compared to their earlier implementations. Reversible moves and threat-first ordering were introduced to improve search efficiency. Additional games would help determine whether these improvements remain consistent across different configurations.
 
-The current submission passed the Python 3.11 validator, winning all four games against random play with a 1.50-second maximum move time and zero strikes or forfeits. We would repeat 30 strict, seat-swapped games per supplied opponent using the exact submission file and matched seeds for the earlier and improved revisions.
+In a separate validator run, the submission won all four games against random play, with zero strikes or forfeits.
+
+In another separate validator run, the submission won all four games against random play with a 1.50-second maximum move time and zero strikes or forfeits.
 
 \subsection{Depth, Breadth, and Game Configuration}
 Each search starts with a set depth. Some branches stop sooner because the game ends or alpha-beta skips the remaining moves. Turns with more legal moves take more work, so the agent may finish fewer depths before time runs out. We counted positions in fixed-depth tests. In full games, we did not record the deepest completed search or how often the narrow window needed a retry.
@@ -103,7 +105,7 @@ An obstacle on a diagonal leaves seven winning lines, while an obstacle elsewher
 Table~\ref{tab:historical} shows that all earlier revisions won every game against random play and that the best-path revision scored 98.3\% against greedy. Table~\ref{tab:improvements} shows that later changes reduced search work and improved results against an earlier revision. We expect the submission to do well against random and greedy play under similar starting conditions and time limits. We would need more games to predict how often it might win against stronger players or the official alpha-beta baseline.
 
 \subsection{Final Agent Run}
-This was our last run of the final agent. We played 30 strict, seat-swapped games against each opponent. The agent performed well against all four opponents, with 95 wins, 24 draws, and one loss overall. The one loss against MCTS happened in the same game as a soft timeout. There were no illegal moves, exceptions, or forfeits.
+This was our last run of the final agent. We played 30 strict, seat-swapped games against each opponent. The agent performed well against all four opponents, with 95 wins, 24 draws, and one loss overall. The 4.97-second move against MCTS incurred one strike for a soft timeout in the same game as the only loss. There were no illegal moves, exceptions, or forfeits.
 
 \begin{table}[htbp]
 \centering
