@@ -508,12 +508,14 @@ class StudentAgent2(Agent):
 
 
     def step(self, board, reserves, player, opponent):
-        """Safety net (Imane): any unexpected error returns a legal move instead of costing a strike."""
+        """Return a legal fallback move if the search fails unexpectedly."""
+        legal_moves = get_valid_moves(board, reserves, player)
+        fallback = legal_moves[0] if legal_moves else None
+
         try:
             return self._search_step(board, reserves, player, opponent)
         except Exception:
-            legal_moves = get_valid_moves(board, reserves, player)
-            return legal_moves[0] if legal_moves else None
+            return fallback
 
     def _search_step(self, board, reserves, player, opponent):
         """Return the best move from the last completed threshold iteration."""
