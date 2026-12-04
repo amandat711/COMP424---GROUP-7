@@ -13,7 +13,7 @@
 \section{Executive Summary}
 We developed a Goblet Gobblers agent in \texttt{student\_agent.py} using minimax, alpha-beta pruning, iterative deepening, and heuristic evaluation. The agent searches progressively deeper within the two-second move limit and returns the best move from its last completed search. It saves a legal fallback before searching. If an unexpected error occurs during the search, the agent returns that fallback move instead of failing.
 
-We made four improvements on top of our base search algorithm. Aspiration windows start deeper searches near the previous score to encourage earlier pruning. Reversible move simulation avoids copying the board and reserves for every candidate. Threat-first move ordering checks likely defensive moves earlier. The updated evaluation counts movable pieces on the board as well as pieces in reserve.
+We made five improvements on top of our base search algorithm. Aspiration windows start deeper searches near the previous score to encourage earlier pruning. Reversible move simulation avoids copying the board and reserves for every candidate. Threat-first move ordering checks likely defensive moves earlier. The updated evaluation counts movable pieces on the board as well as pieces in reserve. A Large piece bonus in the evaluation rewards Large pieces on top given that they can't be covered.
 
 Overall, our results show that balancing search depth, heuristic evaluation, and computation time is essential. Simpler optimizations, such as reusing the previous best path, proved more effective in our tests than more expensive move-ordering methods. Comparisons with earlier versions suggest performance improvements, although different test seeds prevent direct conclusions about their causes.
 
@@ -37,12 +37,13 @@ We introduced move ordering to help alpha-beta find cutoffs sooner \cite{orderin
 We then reused the full best path from the previous completed search. When the current branch follows that path, the agent tries the next saved move first. In the final version, we also rank the other moves using the current board. We try likely blocks first, such as filling a gap or covering a piece in a near-winning line. Ties favor squares that belong to more open winning lines. This works for both players, and minimax still checks whether a likely block works. Section~3.1 gives the results.
 
 \subsection{Heuristic Evaluation and Terminal Checks}
-At the depth limit, the agent compares both players using three factors.
+At the depth limit, the agent compares both players using four factors.
 
 \begin{enumerate}
 \item \textbf{Distance to the closest winning line.} We skip lines that cross the obstacle and count how many squares each player still needs. We look for pieces in reserve or top pieces that can move from outside the line. An empty square accepts any size, while covering a piece takes a larger one. We use the smallest piece that fits and count it only once per line. The closest line that can be filled earns \(10^{\mathrm{WIN\_LENGTH}-d}\), where \(d\) is the number of squares still needed. An impossible line earns zero and a completed line earns 1,000,000 points.
 \item \textbf{Near-winning lines.} We count lines that look one or two moves away from completion. A one-move threat earns more because it may force the opponent to defend on their next turn. Several such lines give the player more ways to win, although one move can sometimes block more than one line.
 \item \textbf{Covered opponent pieces.} We give a small bonus for opponent pieces buried under our own and a penalty when the opponent covers ours. A buried piece cannot move or count toward a winning line until it is uncovered.
+\item \textbf{Large pieces on top.} A Large piece on top can't be covered, therefore it stays part of its line permanently. At each open line, we count the number of Large pieces on top that belong to us, but only in the case where the opponent has no Large piece in that same line. We count the opponent's the same way and subtract. Each counted piece earns 5 points and a piece is counted once for every open line it belongs to. The first two heuristics (Distance to the closest winning line and Near-winning lines) measure how close a line is to completion but not whether its pieces can be taken away. This heuristics adds that safety.
 
 \end{enumerate}
 
@@ -131,6 +132,7 @@ MCTS agent & 19--10--1 & 80.0\% & 4.97 s / 1.44 s \\
 \item \textbf{Less work per move.} Making and undoing moves avoids copying the board and reserves for every candidate. This raised throughput by 5.4\% on the fixed-depth test.
 \item \textbf{Better evaluation with empty reserves.} Counting movable pieces helps the agent see ways to finish a line even without reserve pieces. The new evaluation earned five more wins in the matched 30-game comparison.
 \item \textbf{A legal move ready at the deadline.} Iterative deepening saves the last completed result. If a narrow-window retry times out, the agent still has a move from the previous depth.
+\item \textbf{Rewards pieces that can't be covered.} A Large piece on top stays in its line permanently, putting it aside from smaller pieces that the opponent can cover during evaluation.
 \end{itemize}
 
 \subsection{Limitations}
@@ -139,6 +141,7 @@ MCTS agent & 19--10--1 & 80.0\% & 4.97 s / 1.44 s \\
 \item \textbf{Move ordering is an estimate.} A move that looks like a block can expose a threat when it lifts a piece. The search still has to check what happens.
 \item \textbf{Threats can overlap.} Two lines may need the same piece or share a square. One move may stop both even though the evaluation credits both.
 \item \textbf{The tests cover a limited range of opponents.} Earlier runs used different seeds, and fixed-depth tests used selected positions. We cannot use them to predict an exact tournament win rate.
+\item \textbf{Rewards pieces that can't be covered.} The bonus ignores whether the line can be completed. It counts a Large piece in any open line the opponent has not blocked with their own Large piece, even if the line still needs pieces we cannot supply.
 \end{itemize}
 
 \section{Future Improvements}
