@@ -4,9 +4,9 @@
 \usepackage[hidelinks]{hyperref}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.4em}
-\title{Goblet Gobblers\\\large COMP 424 Final Project Report}
+\title{COMP 424 Final Project Report}
 \author{\url{https://github.com/amandat711/COMP424---GROUP-7}\\[0.25em]Group 7}
-\date{Fall 2026}
+\date{}
 \begin{document}
 \maketitle
 
@@ -95,7 +95,9 @@ Aspiration windows and movable-piece evaluation achieved higher match scores com
 In another separate validator run, the submission won all four games against random play with a 1.50-second maximum move time and zero strikes or forfeits.
 
 \subsection{Depth, Breadth, and Game Configuration}
-Each search starts with a set depth. Some branches stop sooner because the game ends or alpha-beta skips the remaining moves. Turns with more legal moves take more work, so the agent may finish fewer depths before time runs out. We counted positions in fixed-depth tests. In full games, we did not record the deepest completed search or how often the narrow window needed a retry.
+Each search starts with a set depth. Some branches stop sooner because the game ends or alpha-beta skips the remaining moves. Turns with more legal moves take more work, so the agent may finish fewer depths before time runs out. 
+
+We define game phases by number of moves played: early is plies 1 to 20, mid is plies 21 to 60 and late is plies 61 to 100. To see how behavior changes, we ran our student agent against the alpha-beta agent for 30 games (seeds 1–15 each used from both seats). At each of our turns we recorded the number of legal moves (= branching factor) and the deepest search depth that completed within the time limit, giving us 1,006 turns in total. The branching factor was the highest at the early stage, at about 46 legal moves and fell slightly to about 43 in the late stage likely because reserves emptied and stacks restricted placements. The agent searched deeper as the game went on. It completed an average of 2.8 plies in the early game and 3.5 in the late game, about 0.6 plies more. Search depth also followed the reserve in the same way: it averaged 2.6 plies when the agent had five or more pieces left in reserve and 3.4 plies when it had one or none. In our case, the evaluation uses the same factors and weights in every phase and we did not test a type of evaluation that changes depending on the phase of the game.
 
 An obstacle on a diagonal leaves seven winning lines, while an obstacle elsewhere leaves eight. Fewer large pieces make it harder to cover medium pieces. Early turns offer more empty squares for placements. Later, moving pieces and uncovering stacks matter more. We did not test these effects separately.
 
