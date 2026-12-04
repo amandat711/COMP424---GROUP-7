@@ -160,7 +160,24 @@ We tested two further changes against earlier revisions and removed them because
 \begin{itemize}
 \item \textbf{Transposition-table research.} We used Google to find explanations of a concept we had not covered in class. We asked ChatGPT to help us understand Elhage's source code and adapt the idea to our Python search. We tested the prototype and removed it from the submission.
 \item \textbf{Testing newer and older versions.} We asked ChatGPT how to adapt the simulator commands we used against the random and greedy agents. We used the same command format with a newer and an earlier version of \texttt{student\_agent.py} as the two opponents, swapping seats on each seed.
-\item \textbf{Report formatting.} We used AI to format the LaTeX report and align the tables.
+
+\textit{Example prompt:}
+\begin{quote}
+\small
+I currently use the simulator to test \texttt{student\_agent.py} against \texttt{random\_agent.py} and \texttt{greedy\_agent.py}. How do I adapt the same command format to compare a newer version of \texttt{student\_agent.py} directly against an earlier version, \texttt{student\_agent2.py}? The comparison should swap which version moves first, and report wins, draws, losses, execution time, illegal moves, and forfeits the same way. Explain the command changes without modifying either agent's algorithm.
+\end{quote}
+
+\item \textbf{Report formatting.} We used AI to format the LaTeX report, align the tables, fix the grammar, and ensure there were no spelling mistakes.
+
+\textit{Example prompts:}
+\begin{quote}
+\small
+Review the following LaTeX section for grammar, spelling, clarity, and consistency. Preserve all technical claims, numerical results, citations, and LaTeX commands. Do not add new findings or change the meaning of the text. List any substantive edits separately so that I can verify them.
+
+\medskip
+
+Reformat these LaTeX tables so they fit within the page margins and use consistent column alignment, captions, labels, and numerical formatting. Preserve every value exactly as provided.
+\end{quote}
 \end{itemize}
 
 \begin{thebibliography}{9}
