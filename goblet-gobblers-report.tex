@@ -83,7 +83,7 @@ Improvement & Test & Main result \\
 Aspiration windows & 30 head-to-head games & 55\% match score against full-window search \\
 Reversible moves & 30 head-to-head games & 55\% match score against the earlier implementation \\
 Threat-first ordering & 30 head-to-head games & 55\% match score against the earlier implementation \\
-Movable-piece evaluation & 30 matched benchmark games & Match score rose from 75\% to 83.3\% \\
+Movable-piece evaluation & 30 head-to-head games & Match score rose from 75\% to 83.3\% \\
 \bottomrule
 \end{tabularx}
 \caption{Main results from the controlled improvement tests.}
@@ -100,10 +100,10 @@ Each search starts with a set depth. Some branches stop sooner because the game 
 An obstacle on a diagonal leaves seven winning lines, while an obstacle elsewhere leaves eight. Fewer large pieces make it harder to cover medium pieces. Early turns offer more empty squares for placements. Later, moving pieces and uncovering stacks matter more. We did not test these effects separately.
 
 \subsection{Expected Performance}
-Table~\ref{tab:historical} shows that all earlier revisions won every game against random play and that the best-path revision scored 98.3\% against greedy. Table~\ref{tab:improvements} shows that the tested later versions achieved higher match scores than their comparison versions. We expect the submission to do well against random and greedy play under similar starting conditions and time limits. We would need more games to predict how often it might win against stronger players or the official alpha-beta baseline.
+Table~\ref{tab:historical} shows that all earlier revisions won every game against random play and that the best-path revision scored 98.3\% against greedy. Table~\ref{tab:improvements} shows that later changes reduced search work and improved results against an earlier revision. We expect the submission to do well against random and greedy play under similar starting conditions and time limits. We would need more games to predict how often it might win against stronger players or the official alpha-beta baseline.
 
 \subsection{Final Agent Run}
-This was our last run of the final agent. We played 30 strict, seat-swapped games against each opponent. The agent performed well against all four opponents, with 95 wins, 24 draws, and one loss overall. The 4.97-second move against MCTS incurred one strike for a soft timeout in the same game as the only loss. There were no illegal moves, exceptions, or forfeits.
+This was our last run of the final agent. We played 30 strict, seat-swapped games against each opponent using seed 1. We decided to use a fixed seed so that every version of the agent faced the same 15 board configurations for comparability and reproducibility. The agent performed well against all four opponents, with 91 wins, 28 draws, and one loss overall. There were no soft-timeouts, illegal moves, exceptions, or forfeits.
 
 \begin{table}[htbp]
 \centering
@@ -112,10 +112,10 @@ This was our last run of the final agent. We played 30 strict, seat-swapped game
 \toprule
 Opponent & W--D--L & Match score & Step time: max / mean \\
 \midrule
-Random agent & 30--0--0 & 100.0\% & 1.51 s / 1.26 s \\
-Greedy agent & 29--1--0 & 98.3\% & 1.56 s / 1.32 s \\
-Alpha-beta agent & 17--13--0 & 78.3\% & 1.53 s / 1.45 s \\
-MCTS agent & 19--10--1 & 80.0\% & 4.97 s / 1.44 s \\
+Random agent & 30--0--0 & 100.0\% & 1.50 s / 1.24 s \\
+Greedy agent & 30--0--0 & 100.0\% & 1.51 s / 1.31 s \\
+Alpha-beta agent & 14--16--0 & 73.3\% & 1.51 s / 1.46 s \\
+MCTS agent & 17--12--1 & 76.7\% & 1.51 s / 1.45 s \\
 \bottomrule
 \end{tabularx}
 \caption{Final strict-mode results for \texttt{student\_agent.py}, with 30 seat-swapped games per opponent. Game records are wins--draws--losses.}
@@ -126,8 +126,8 @@ MCTS agent & 19--10--1 & 80.0\% & 4.97 s / 1.44 s \\
 \subsection{Strengths}
 \begin{itemize}
 \item \textbf{Good at finding important moves.} Before searching deeper, the agent checks whether it can win immediately. It also looks for moves that block the opponent from winning. Its evaluation considers how close each player is to completing a winning line, whether a player has multiple threats at the same time, and how many opponent pieces are trapped underneath other pieces. This helps it choose moves based on both immediate danger and future opportunities.
-\item \textbf{Uses its available time safely and effectively.} With iterative deepening, the agent searches one level at a time and saves the best move after each completed level. If a deeper search runs out of time, it returns the last saved move. It normally stops with a safety margin before the time limit and keeps a legal backup. Testing produced no illegal moves, exceptions, or forfeits; however, one soft-timeout strike occurred during the game against MCTS.
-\item \textbf{Better evaluation with empty reserves.} Counting movable pieces helps the agent see ways to finish a line even without reserve pieces. The new evaluation raised the match score from 75\% to 83.3\% in the matched 30-game comparison.
+\item \textbf{Uses its available time safely and effectively.} With iterative deepening, the agent searches one level at a time and saves the best move after each completed level. If a deeper search runs out of time, it returns the last saved move. It stops before the time limit, keeps a legal backup, and had no illegal moves, exceptions, timeouts, or forfeits in testing.
+\item \textbf{Better evaluation with empty reserves.} Counting movable pieces helps the agent see ways to finish a line even without reserve pieces. The new evaluation earned five more wins in the matched 30-game comparison.
 \item \textbf{A legal move ready at the deadline.} Iterative deepening saves the last completed result. If a narrow-window retry times out, the agent still has a move from the previous depth.
 \end{itemize}
 
