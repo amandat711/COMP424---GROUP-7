@@ -125,8 +125,8 @@ MCTS agent & 19--10--1 & 80.0\% & 4.97 s / 1.44 s \\
 \section{Strengths and Limitations}
 \subsection{Strengths}
 \begin{itemize}
-\item \textbf{Less work to finish a search.} Checking the previous best path and likely blocks early helped alpha-beta skip more moves. At depth three, the new ordering searched 55\% fewer positions while returning the same scores.
-\item \textbf{Less work per move.} Making and undoing moves avoids copying the board and reserves for every candidate. This raised throughput by 5.4\% on the fixed-depth test.
+\item \textbf{Good at finding important moves.} Before searching deeper, the agent checks whether it can win immediately. It also looks for moves that block the opponent from winning. Its evaluation considers how close each player is to completing a winning line, whether a player has multiple threats at the same time, and how many opponent pieces are trapped underneath other pieces. This helps it choose moves based on both immediate danger and future opportunities.
+\item \textbf{Uses its available time safely and effectively.} With iterative deepening, the agent searches one level at a time and saves the best move after each completed level. If a deeper search runs out of time, it returns the last saved move. It stops before the time limit, keeps a legal backup, and had no illegal moves, exceptions, timeouts, or forfeits in testing.
 \item \textbf{Better evaluation with empty reserves.} Counting movable pieces helps the agent see ways to finish a line even without reserve pieces. The new evaluation earned five more wins in the matched 30-game comparison.
 \item \textbf{A legal move ready at the deadline.} Iterative deepening saves the last completed result. If a narrow-window retry times out, the agent still has a move from the previous depth.
 \end{itemize}
