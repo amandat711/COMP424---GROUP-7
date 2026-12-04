@@ -81,8 +81,8 @@ For head-to-head tests, we saved the earlier version in \texttt{student\_agent2.
 Improvement & Test & Main result \\
 \midrule
 Aspiration windows & 30 head-to-head games & 55\% match score against full-window search \\
-Reversible moves & 30 head-to-head games & 55\% improvement from earlier implementation \\
-Threat-first ordering & 30 head-to-head games & 55\% improvement from earlier implementation \\
+Reversible moves & 30 head-to-head games & 55\% match score against the earlier implementation \\
+Threat-first ordering & 30 head-to-head games & 55\% match score against the earlier implementation \\
 Movable-piece evaluation & 30 head-to-head games & Match score rose from 75\% to 83.3\% \\
 \bottomrule
 \end{tabularx}
@@ -126,7 +126,7 @@ MCTS agent & 19--10--1 & 80.0\% & 4.97 s / 1.44 s \\
 \subsection{Strengths}
 \begin{itemize}
 \item \textbf{Good at finding important moves.} Before searching deeper, the agent checks whether it can win immediately. It also looks for moves that block the opponent from winning. Its evaluation considers how close each player is to completing a winning line, whether a player has multiple threats at the same time, and how many opponent pieces are trapped underneath other pieces. This helps it choose moves based on both immediate danger and future opportunities.
-\item \textbf{Uses its available time safely and effectively.} With iterative deepening, the agent searches one level at a time and saves the best move after each completed level. If a deeper search runs out of time, it returns the last saved move. It stops before the time limit, keeps a legal backup, and had no illegal moves, exceptions, timeouts, or forfeits in testing.
+\item \textbf{Uses its available time safely and effectively.} With iterative deepening, the agent searches one level at a time and saves the best move after each completed level. If a deeper search runs out of time, it returns the last saved move. It stops before the time limit and keeps a legal backup. Testing produced no illegal moves, exceptions, or forfeits; however, one soft-timeout strike occurred during the game against MCTS.
 \item \textbf{Better evaluation with empty reserves.} Counting movable pieces helps the agent see ways to finish a line even without reserve pieces. The new evaluation earned five more wins in the matched 30-game comparison.
 \item \textbf{A legal move ready at the deadline.} Iterative deepening saves the last completed result. If a narrow-window retry times out, the agent still has a move from the previous depth.
 \end{itemize}
