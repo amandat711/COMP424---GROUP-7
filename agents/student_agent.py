@@ -41,8 +41,6 @@ class StudentAgent2(Agent):
         self.W_CAPTURE = 25
         # lines that do not go through the obstacle (found once per turn in step())
         self.open_lines = None
-        # bonus per Large piece on top inside a line the opponent has not blocked with their own Large
-        self.W_LARGE = 5
 
 
     #HEURISTIC 1
@@ -176,33 +174,10 @@ class StudentAgent2(Agent):
         threat_score = self.threat_count(my_dists, opp_dists)
         capture_score = self.captured_pieces(board.tolist(), owners, sizes)
 
-        large_score = self.large_piece_bonus(owners, sizes)
 
         # Immediate wins handled in minimax
-        return distance_score + threat_score + capture_score + large_score
+        return distance_score + threat_score + capture_score
 
-    #HEURISTIC 4
-    def large_piece_bonus(self, owners, sizes):
-        """A Large piece on top can never be covered, so it is a permanent part of its line.
-        Count our Large pieces minus the opponent's, only in lines not blocked by an enemy Large."""
-        top = NUM_SIZES - 1
-        lines = self.open_lines if self.open_lines is not None else LINES[WIN_LENGTH]
-        mine = 0
-        theirs = 0
-        for line in lines:
-            my_large = 0
-            opp_large = 0
-            for row, col in line:
-                if sizes[row][col] == top:
-                    if owners[row][col] == self.max_player:
-                        my_large += 1
-                    elif owners[row][col] == self.min_player:
-                        opp_large += 1
-            if opp_large == 0:
-                mine += my_large
-            if my_large == 0:
-                theirs += opp_large
-        return self.W_LARGE * (mine - theirs)
 
     @staticmethod
     def _make(board, reserves, player, move):
